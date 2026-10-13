@@ -24,6 +24,7 @@ describe "XSLT to include images" do
 
     expected_wordml = <<-EOL
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="2540000" cy="1016000"/>
@@ -65,8 +66,10 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="2540000" cy="1016000"/>
@@ -108,8 +111,10 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="1524000" cy="1016000"/>
@@ -151,8 +156,10 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="2540000" cy="1524000"/>
@@ -194,8 +201,10 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="1524000" cy="1524000"/>
@@ -237,8 +246,10 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="1524000" cy="1524000"/>
@@ -280,6 +291,7 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p/>
     <w:p/>
@@ -320,5 +332,68 @@ describe "XSLT to include images" do
   </Relationships>
     EOL
     compare_relations_xml(html, expected_relations_xml)
+  end
+
+  describe "wrapping" do
+    def drawing(img_attributes)
+      html = %(<html><body><p><img src="https://placehold.it/250x100.png" #{img_attributes}>Text</p></body></html>)
+      source = Nokogiri::HTML(html)
+      wordml = Htmltoword::Document.new(template_file(nil)).transform_doc_xml(source)
+      Nokogiri::XML(wordml).remove_namespaces!.at_xpath('//r/drawing')
+    end
+
+    let(:size) { 'style="width:250px;height:100px"' }
+
+    it "keeps images inline by default and for unknown values" do
+      expect(drawing(size).at_xpath('inline')).not_to be_nil
+      expect(drawing(%(data-wrap="bogus" #{size})).at_xpath('inline')).not_to be_nil
+    end
+
+    {
+      'square' => 'wrapSquare',
+      'tight' => 'wrapTight',
+      'through' => 'wrapThrough',
+      'top-and-bottom' => 'wrapTopAndBottom',
+      'behind' => 'wrapNone',
+      'in-front' => 'wrapNone'
+    }.each do |wrap, element|
+      it "anchors the image with #{element} for data-wrap=\"#{wrap}\"" do
+        anchor = drawing(%(data-wrap="#{wrap}" #{size})).at_xpath('anchor')
+        expect(anchor).not_to be_nil
+        expect(anchor.at_xpath(element)).not_to be_nil
+        expect(anchor['behindDoc']).to eq(wrap == 'behind' ? '1' : '0')
+        # Children must follow the schema's order
+        expect(anchor.element_children.map(&:name)).to eq(
+          %W[simplePos positionH positionV extent effectExtent #{element} docPr cNvGraphicFramePr graphic]
+        )
+      end
+    end
+
+    it "gives tight and through wrapping the required wrap polygon" do
+      expect(drawing(%(data-wrap="tight" #{size})).at_xpath('anchor/wrapTight/wrapPolygon/start')).not_to be_nil
+      expect(drawing(%(data-wrap="through" #{size})).at_xpath('anchor/wrapThrough/wrapPolygon/start')).not_to be_nil
+    end
+
+    it "aligns the image with data-align" do
+      anchor = drawing(%(data-wrap="square" data-align="Center" #{size})).at_xpath('anchor')
+      expect(anchor.at_xpath('positionH/align').text).to eq 'center'
+      expect(anchor.at_xpath('positionH')['relativeFrom']).to eq 'column'
+    end
+
+    it "wraps square on the float's side for a css float" do
+      anchor = drawing('style="float: Right; width:250px; height:100px"').at_xpath('anchor')
+      expect(anchor.at_xpath('wrapSquare')).not_to be_nil
+      expect(anchor.at_xpath('positionH/align').text).to eq 'right'
+
+      anchor = drawing('style="float:left;width:250px;height:100px"').at_xpath('anchor')
+      expect(anchor.at_xpath('positionH/align').text).to eq 'left'
+    end
+
+    it "lets data-wrap override a css float" do
+      anchor = drawing('data-wrap="behind" style="float:right;width:250px;height:100px"').at_xpath('anchor')
+      expect(anchor.at_xpath('wrapNone')).not_to be_nil
+      expect(anchor.at_xpath('positionH/align').text).to eq 'right'
+      expect(drawing('data-wrap="inline" style="float:right;width:250px;height:100px"').at_xpath('inline')).not_to be_nil
+    end
   end
 end

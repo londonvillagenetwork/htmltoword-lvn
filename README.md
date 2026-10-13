@@ -163,8 +163,23 @@ height it won't be included in the document (nor downloaded).
 URL images are downloaded and stored within the document, unless `data-external="true"` is set, in which case the
 document links to the URL instead.
 
+How text wraps around an image is set with `data-wrap`:
+
+| `data-wrap`        | Word's wrap setting                                         |
+|--------------------|-------------------------------------------------------------|
+| `inline` (default) | In line with text                                           |
+| `square`           | Square: text wraps around the image's bounding box          |
+| `tight`            | Tight: text wraps closely around the image                  |
+| `through`          | Through: like tight, text can fill open areas of the image  |
+| `top-and-bottom`   | Top and bottom: text only above and below the image         |
+| `behind`           | Behind text                                                 |
+| `in-front`         | In front of text                                            |
+
+A wrapped image sits at the top of its paragraph, placed in the column by `data-align` (`left` (default), `center`
+or `right`). A css `float: left` or `float: right` without `data-wrap` wraps square on that side.
+
 **Limitations:**
-- only sizing is customisable
+- only sizing, wrapping and horizontal alignment are customisable
 
 Examples:
 ```html
@@ -173,6 +188,8 @@ Examples:
 <img src="http://placehold.it/250x100.png" data-height="150px" style="width:250px; height:100px">
 <img src="http://placehold.it/250x100.png" data-external="true" style="width: 250px; height: 100px">
 <img src="data:image/png;base64,iVBORw0KGgo..." style="width: 250px; height: 100px">
+<img src="http://placehold.it/250x100.png" data-wrap="tight" data-align="right" style="width: 250px; height: 100px">
+<img src="http://placehold.it/250x100.png" style="float: left; width: 250px; height: 100px">
 ```
 
 ## Contributing / Extending
