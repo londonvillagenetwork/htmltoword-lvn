@@ -86,6 +86,9 @@ And the following classes:
 * Cell borders: 'ms-border-[location]-[value]-[color - default is 000000]-[size - default is 1]'
 * Cell fill: 'ms-fill-[color]'
 
+Column widths (`data-width` on td/th), exact row heights (`data-height` on tr) and tables placed against the page
+(`data-position="page-top"` or `"page-bottom"` on table) are described in the README's Tables section.
+
 The following are documented here: http://officeopenxml.com/WPtableCellProperties-Borders.php I do not know exactly how much of these options work in the gem, but it should at least point you in the right direction
 
 #### [location]

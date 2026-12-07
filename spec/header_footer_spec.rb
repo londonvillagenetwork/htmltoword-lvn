@@ -239,4 +239,154 @@ describe Htmltoword::Document do
       expect(references(files, 'headerReference').size).to eq(1)
     end
   end
+
+  describe 'tables placed and sized against the page' do
+    let(:bar) do
+      '<table data-position="page-top"><tr data-height="0.22cm">' \
+        '<td class="ms-fill-F7CA0D" data-width="35.5%"></td><td class="ms-fill-15B6AF"></td></tr></table>'
+    end
+    let(:logo) { '<p class="center">Logo</p>' }
+
+    def table_in(xml)
+      strict_xml(xml).at_xpath('//w:tbl', ns)
+    end
+
+    def grid(table)
+      table.xpath('w:tblGrid/w:gridCol', ns).map { |col| col['w:w'].to_i }
+    end
+
+    def expect_page_bar(table, page_width:, columns:)
+      properties = table.at_xpath('w:tblPr', ns)
+      placement = properties.at_xpath('w:tblpPr', ns)
+      expect(placement.attributes.transform_values(&:value))
+        .to include('horzAnchor' => 'page', 'vertAnchor' => 'page', 'tblpX' => '0', 'tblpY' => '0')
+      expect(properties.at_xpath('w:tblOverlap', ns)['w:val']).to eq('overlap')
+      expect(properties.at_xpath('w:tblW', ns).attributes.transform_values(&:value)).to eq('w' => page_width.to_s, 'type' => 'dxa')
+      expect(properties.at_xpath('w:tblLayout', ns)['w:type']).to eq('fixed')
+      expect(properties.xpath('w:tblCellMar/*', ns).map { |margin| [margin.name, margin['w:w']] })
+        .to eq([%w[top 0], %w[left 0], %w[bottom 0], %w[right 0]])
+      # Children in the order CT_TblPr requires
+      expect(properties.element_children.map(&:name))
+        .to eq(%w[tblStyle tblpPr tblOverlap tblW tblBorders tblLayout tblCellMar tblLook])
+
+      expect(grid(table)).to eq(columns)
+      row = table.at_xpath('w:tr', ns)
+      expect(row.at_xpath('w:trPr/w:trHeight', ns).attributes.transform_values(&:value)).to eq('val' => '125', 'hRule' => 'exact')
+      cells = row.xpath('w:tc', ns)
+      expect(cells.map { |cell| cell.at_xpath('w:tcPr/w:tcW', ns)['w:w'].to_i }).to eq(columns)
+      expect(cells.map { |cell| cell.at_xpath('w:tcPr/w:shd', ns)['w:fill'] }).to eq(%w[F7CA0D 15B6AF])
+      # The empty cells' paragraphs fit in the 0.22cm row
+      cells.each do |cell|
+        expect(cell.at_xpath('w:p/w:pPr/w:spacing', ns).attributes.transform_values(&:value))
+          .to include('before' => '0', 'after' => '0')
+        expect(cell.at_xpath('w:p/w:pPr/w:rPr/w:sz', ns)['w:val']).to eq('2')
+      end
+    end
+
+    it 'puts a colour bar across the top of the page in the header, before its paragraphs' do
+      files = read_docx(described_class.create('<p>Hi</p>', header: bar + logo))
+
+      header = strict_xml(files[header_part])
+      expect_page_bar(table_in(files[header_part]), page_width: 12_240, columns: [4345, 7895])
+      # The logo paragraph follows the table; nothing is added between them or after
+      expect(header.root.element_children.map(&:name)).to eq(%w[tbl p])
+      expect(text_of(header.root.element_children.last)).to eq('Logo')
+    end
+
+    it 'adds a paragraph after the table when the header is only the bar' do
+      files = read_docx(described_class.create('<p>Hi</p>', header: bar))
+
+      expect(strict_xml(files[header_part]).root.element_children.map(&:name)).to eq(%w[tbl p])
+    end
+
+    it 'places the same table in the body' do
+      files = read_docx(described_class.create(bar + '<p>Body</p>'))
+
+      expect_page_bar(table_in(files['word/document.xml']), page_width: 12_240, columns: [4345, 7895])
+    end
+
+    it 'puts a page-bottom table at the bottom of the page' do
+      files = read_docx(described_class.create('<p>Hi</p>', footer: bar.sub('page-top', 'page-bottom')))
+
+      expect(table_in(files[footer_part]).at_xpath('w:tblPr/w:tblpPr', ns)['w:tblpYSpec']).to eq('bottom')
+    end
+
+    it 'sizes columns from data-width in % and absolute units, sharing the rest of the text width' do
+      html = '<table><tr><td data-width="2cm">a</td><td>b</td><td data-width="25%">c</td></tr>' \
+             '<tr><td colspan="2">d</td><td>e</td></tr></table>'
+      table = table_in(read_docx(described_class.create(html))['word/document.xml'])
+
+      # The default template's text is 12240 - 2 * 1440 twips wide
+      expect(grid(table)).to eq([1134, 5886, 2340])
+      expect(table.at_xpath('w:tblPr/w:tblW', ns)['w:w']).to eq('9360')
+      expect(table.at_xpath('w:tblPr/w:tblpPr', ns)).to be_nil
+      expect(table.xpath('.//w:tcW', ns).map { |width| width['w:w'].to_i }).to eq([1134, 5886, 2340, 7020, 2340])
+      # tcW, then gridSpan, as CT_TcPr requires
+      expect(table.xpath('w:tr[2]/w:tc[1]/w:tcPr/*', ns).map(&:name)).to eq(%w[tcW gridSpan])
+    end
+
+    it 'takes the text width from the margins option' do
+      html = '<table><tr><td data-width="50%">a</td><td>b</td></tr></table>'
+      docx = described_class.create(html, margins: { top: 2, right: 2, bottom: 2, left: 2 })
+
+      # 12240 - 2 * 1134
+      expect(grid(table_in(read_docx(docx)['word/document.xml']))).to eq([4986, 4986])
+    end
+
+    it 'keeps tables without widths as they were' do
+      table = table_in(read_docx(described_class.create('<table><tr><td>a</td></tr></table>'))['word/document.xml'])
+
+      expect(table.at_xpath('w:tblGrid', ns)).to be_nil
+      expect(table.at_xpath('w:tblPr/w:tblW', ns)['w:type']).to eq('pct')
+      expect(table.at_xpath('.//w:tcW', ns)).to be_nil
+    end
+
+    it 'keeps empty rows that show something, and leaves out the others' do
+      html = '<table><tr><td></td></tr><tr><td class="ms-fill-FF0000"></td></tr>' \
+             '<tr><td class="ms-border-top-single"></td></tr><tr data-height="1cm"><td></td></tr></table>'
+      rows = table_in(read_docx(described_class.create(html))['word/document.xml']).xpath('w:tr', ns)
+
+      expect(rows.size).to eq(3)
+      expect(rows.last.at_xpath('w:trPr/w:trHeight', ns)['w:val']).to eq('567')
+    end
+
+    it 'keeps the normal paragraph in a cell with text in a row of exact height' do
+      html = '<table><tr data-height="1cm"><td>text</td></tr></table>'
+      cell = table_in(read_docx(described_class.create(html))['word/document.xml']).at_xpath('.//w:tc', ns)
+
+      expect(cell.at_xpath('w:p/w:pPr/w:spacing', ns)).to be_nil
+      expect(text_of(cell)).to eq('text')
+    end
+
+    context 'with an A4 template' do
+      let(:template_name) { SecureRandom.urlsafe_base64 }
+
+      before do
+        Zip::File.open(template_file(nil)) do |source|
+          Zip::OutputStream.open(tmp_path(template_name)) do |out|
+            source.each do |entry|
+              content = source.read(entry.name)
+              content = content.sub('<w:pgSz w:w="12240" w:h="15840"/>', '<w:pgSz w:w="11906" w:h="16838"/>') if entry.name == 'word/document.xml'
+              out.put_next_entry(entry.name)
+              out.write(content)
+            end
+          end
+        end
+        @custom_templates_path = Htmltoword.config.custom_templates_path
+        Htmltoword.config.custom_templates_path = File.dirname(tmp_path(template_name))
+      end
+
+      after do
+        Htmltoword.config.custom_templates_path = @custom_templates_path
+        File.delete(tmp_path(template_name)) if File.exist?(tmp_path(template_name))
+      end
+
+      it 'makes the bar as wide as the page' do
+        files = read_docx(described_class.create('<p>Hi</p>', template_name, header: bar + logo))
+
+        # 35.5% of 11906 twips is 7.46 cm
+        expect_page_bar(table_in(files[header_part]), page_width: 11_906, columns: [4227, 7679])
+      end
+    end
+  end
 end

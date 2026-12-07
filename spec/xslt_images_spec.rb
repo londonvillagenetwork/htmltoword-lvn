@@ -27,7 +27,7 @@ describe "XSLT to include images" do
     <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="2540000" cy="1016000"/>
+        <wp:extent cx="2381250" cy="952500"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="1" name="Picture 1"/>
         <wp:cNvGraphicFramePr>
@@ -55,7 +55,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="2540000" cy="1016000"/>
+                  <a:ext cx="2381250" cy="952500"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -72,7 +72,7 @@ describe "XSLT to include images" do
     <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="2540000" cy="1016000"/>
+        <wp:extent cx="2381250" cy="952500"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="2" name="Picture 2"/>
         <wp:cNvGraphicFramePr>
@@ -100,7 +100,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="2540000" cy="1016000"/>
+                  <a:ext cx="2381250" cy="952500"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -117,7 +117,7 @@ describe "XSLT to include images" do
     <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="1524000" cy="1016000"/>
+        <wp:extent cx="1428750" cy="952500"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="3" name="Picture 3"/>
         <wp:cNvGraphicFramePr>
@@ -145,7 +145,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="1524000" cy="1016000"/>
+                  <a:ext cx="1428750" cy="952500"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -162,7 +162,7 @@ describe "XSLT to include images" do
     <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="2540000" cy="1524000"/>
+        <wp:extent cx="2381250" cy="1428750"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="4" name="Picture 4"/>
         <wp:cNvGraphicFramePr>
@@ -190,7 +190,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="2540000" cy="1524000"/>
+                  <a:ext cx="2381250" cy="1428750"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -207,7 +207,7 @@ describe "XSLT to include images" do
     <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="1524000" cy="1524000"/>
+        <wp:extent cx="1428750" cy="1428750"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="5" name="Picture 5"/>
         <wp:cNvGraphicFramePr>
@@ -235,7 +235,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="1524000" cy="1524000"/>
+                  <a:ext cx="1428750" cy="1428750"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -252,7 +252,7 @@ describe "XSLT to include images" do
     <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="1524000" cy="1524000"/>
+        <wp:extent cx="1428750" cy="1428750"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="6" name="Picture 6"/>
         <wp:cNvGraphicFramePr>
@@ -280,7 +280,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="1524000" cy="1524000"/>
+                  <a:ext cx="1428750" cy="1428750"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -406,12 +406,17 @@ describe "XSLT to include images" do
 
     # Word rejects a drawing whose size isn't a whole number of EMUs
     it "rounds sizes to whole EMUs" do
-      # 1.1em is 167013.69... EMUs, 10.00001px is 101600.1016 EMUs
-      expect(extents('width:1.1em;height:10.00001px')).to eq([%w[167014 101600]] * 2)
+      # 1.1em is 167013.69... EMUs, 10.00001px is 95250.09525 EMUs
+      expect(extents('width:1.1em;height:10.00001px')).to eq([%w[167014 95250]] * 2)
     end
 
-    it "keeps sizes that are already whole EMUs" do
-      expect(extents('width:32.6px;height:20px')).to eq([%w[331216 203200]] * 2)
+    it "converts px at 96 per inch" do
+      expect(extents('width:96px;height:32.6px')).to eq([%w[914400 310515]] * 2)
+    end
+
+    it "accepts cm, mm, in and pt" do
+      expect(extents('width:0.92cm;height:5mm')).to eq([%w[331200 180000]] * 2)
+      expect(extents('width:1in;height:12pt')).to eq([%w[914400 152400]] * 2)
     end
   end
 end

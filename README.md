@@ -175,6 +175,8 @@ How text wraps around an image is set with `data-wrap`:
 | `behind`           | Behind text                                                 |
 | `in-front`         | In front of text                                            |
 
+Sizes may be given in `px` (96 per inch, as in browsers), `cm`, `mm`, `in`, `pt` or `em`.
+
 A wrapped image sits at the top of its paragraph, placed in the column by `data-align` (`left` (default), `center`
 or `right`). A css `float: left` or `float: right` without `data-wrap` wraps square on that side.
 
@@ -190,6 +192,37 @@ Examples:
 <img src="data:image/png;base64,iVBORw0KGgo..." style="width: 250px; height: 100px">
 <img src="http://placehold.it/250x100.png" data-wrap="tight" data-align="right" style="width: 250px; height: 100px">
 <img src="http://placehold.it/250x100.png" style="float: left; width: 250px; height: 100px">
+```
+
+### Tables
+
+Besides the classes in [docs/styles.md](docs/styles.md) (`ms-fill-[color]`, `ms-border-...`, `table-bordered`), tables
+take these attributes. Lengths may be given in `cm`, `mm`, `in`, `pt` or `px` (96 per inch).
+
+| Attribute | On | Effect |
+|---|---|---|
+| `data-width` | `td`, `th` | Column width, as a length or a % of the table's width. Read from the first row; a cell spanning columns shares its width between them, and columns without a width share what is left. The table then gets a fixed layout. |
+| `data-height` | `tr` | Exact row height. Word clips content taller than this; an empty cell's paragraph is made as small as it can be so it fits. |
+| `data-position` | `table` | `page-top` or `page-bottom`: a floating table placed against the page's edges, ignoring the margins and the header and footer distances, as wide as the page (read from the template) and without cell margins. It doesn't move the paragraphs around it. |
+
+A `%` width is a share of the page's width for a table placed against the page, of the text between the margins for
+other tables (the `margins:` option included), and of the cell for a table in a table.
+
+Rows without text are left out, unless they have a height, a cell with a fill or borders, or an image.
+
+For example, a two-colour bar across the top of every page, above a centred logo:
+
+```ruby
+header = <<~HTML
+  <table data-position="page-top">
+    <tr data-height="0.22cm">
+      <td class="ms-fill-F7CA0D" data-width="35.5%"></td>
+      <td class="ms-fill-15B6AF"></td>
+    </tr>
+  </table>
+  <p class="center"><img src="https://example.com/logo.png" style="width:7.95cm; height:0.92cm"></p>
+HTML
+Htmltoword::Document.create(my_html, header: header)
 ```
 
 ### Headers, footers and page numbers
@@ -216,6 +249,8 @@ or `respond_with`.
 
 The header and footer replace the template's default header and footer of the same kind; a template's first-page and
 even-page headers and footers are kept. A watermark is added to the generated header.
+
+A header or footer that ends with a table gets an empty paragraph after it, as Word requires.
 
 **Limitations:**
 - lists in a header or footer take their numbering from the body's lists

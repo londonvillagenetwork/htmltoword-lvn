@@ -1,10 +1,14 @@
 require_relative 'helpers/watermark_helper'
 require_relative 'helpers/page_number_helper'
+require_relative 'helpers/table_layout_helper'
 
 module Htmltoword
   class Document
     include XSLTHelper
     include Htmltoword::Helpers::PageNumberHelper
+    include Htmltoword::Helpers::TableLayoutHelper
+    DEFAULT_PAGE_WIDTH_TWIPS = 12_240 # Letter
+    DEFAULT_MARGIN_TWIPS = 1_440
     # 1 cm = 567 twips (Word's unit of measurement)
     CM_TO_TWIPS = 567
     DEFAULT_HEADER_FOOTER_TWIPS = 708
@@ -31,6 +35,8 @@ module Htmltoword
                  header: nil, footer: nil, page_numbers: nil)
         template_name += extension if template_name && !template_name.end_with?(extension)
         document = new(template_file(template_name))
+        # Tables sized against the page or its margins need them before the HTML is converted
+        document.page_margins = margins
         document.replace_files(content, extras)
         document.add_header_footer(header: header, footer: footer, page_numbers: page_numbers, extras: extras)
         docx_content = document.generate
@@ -333,6 +339,9 @@ module Htmltoword
       end
     end
 
+    # The margins option of .create, in cm by side
+    attr_writer :page_margins
+
     def initialize(template_path)
       @replaceable_files = {}
       @template_path = template_path
@@ -406,7 +415,30 @@ module Htmltoword
     def transform_doc_xml(source, extras = false)
       transformed_source = xslt(stylesheet_name: 'cleanup').transform(source)
       transformed_source = xslt(stylesheet_name: 'inline_elements').transform(transformed_source)
+      layout_tables(transformed_source, page_metrics)
       transform_and_replace(transformed_source, document_xslt(extras), Document.doc_xml_file, extras)
+    end
+
+    # The width of the page and of the text between its margins, in twips, from the template's last
+    # section and the margins option
+    def page_metrics
+      @page_metrics ||= begin
+        document_xml = Zip::File.open(@template_path) { |zip| zip.find_entry(Document.doc_xml_file)&.get_input_stream&.read }
+        namespaces = { 'w' => WORDML_NAMESPACE }
+        sect_pr = document_xml && Nokogiri::XML(document_xml).xpath('//w:sectPr', namespaces).last
+        twips = ->(path, attribute) { sect_pr&.at_xpath(path, namespaces)&.[](attribute)&.to_i }
+
+        width = twips.call('w:pgSz', 'w:w') || DEFAULT_PAGE_WIDTH_TWIPS
+        left = twips.call('w:pgMar', 'w:left') || DEFAULT_MARGIN_TWIPS
+        right = twips.call('w:pgMar', 'w:right') || DEFAULT_MARGIN_TWIPS
+        if @page_margins
+          margins = @page_margins.transform_keys(&:to_sym)
+          # As .apply_margins_to_docx converts them
+          left = (margins[:left].to_f * CM_TO_TWIPS).to_i if margins.key?(:left)
+          right = (margins[:right].to_f * CM_TO_TWIPS).to_i if margins.key?(:right)
+        end
+        { width: width, content_width: [width - left - right, 1].max }
+      end
     end
 
     # Converts the header and footer HTML into header and footer parts, written by #generate, which every
@@ -553,6 +585,7 @@ module Htmltoword
       relations = xslt(stylesheet_path: xslt_path('relations')).apply_to(source)
       transformed_source = xslt(stylesheet_name: 'cleanup').transform(source)
       transformed_source = xslt(stylesheet_name: 'inline_elements').transform(transformed_source)
+      layout_tables(transformed_source, page_metrics)
       # Namespaces are kept: the part is parsed on its own when it is written
       { content: xslt(stylesheet_path: document_xslt(extras)).apply_to(transformed_source), relations: relations }
     end

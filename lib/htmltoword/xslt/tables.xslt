@@ -18,15 +18,56 @@
 
   <!--XSLT support for tables -->
 
-  <!-- Full width tables per default -->
+  <!--
+    Full width tables per default. Document#layout_tables (TableLayoutHelper) adds the sizes in twips:
+    data-grid and data-table-width when cells set data-width or the table is placed against the page.
+  -->
   <xsl:template match="table">
+    <xsl:variable name="on-page" select="@data-position = 'page-top' or @data-position = 'page-bottom'"/>
     <w:tbl>
       <w:tblPr>
         <w:tblStyle w:val="TableGrid"/>
-        <w:tblW w:w="5000" w:type="pct"/>
+        <xsl:if test="$on-page">
+          <!-- Floating against the page's edges, so the margins and the header distance don't apply.
+               Text wraps around a floating table, but nothing else in the header reaches the page edge. -->
+          <w:tblpPr w:leftFromText="0" w:rightFromText="0" w:topFromText="0" w:bottomFromText="0"
+                    w:vertAnchor="page" w:horzAnchor="page" w:tblpX="0" w:tblpY="0">
+            <xsl:if test="@data-position = 'page-bottom'">
+              <xsl:attribute name="w:tblpYSpec">bottom</xsl:attribute>
+            </xsl:if>
+          </w:tblpPr>
+          <w:tblOverlap w:val="overlap"/>
+        </xsl:if>
+        <xsl:choose>
+          <xsl:when test="@data-table-width">
+            <w:tblW w:w="{@data-table-width}" w:type="dxa"/>
+          </xsl:when>
+          <xsl:otherwise>
+            <w:tblW w:w="5000" w:type="pct"/>
+          </xsl:otherwise>
+        </xsl:choose>
         <xsl:call-template name="tableborders"/>
+        <xsl:if test="@data-grid">
+          <w:tblLayout w:type="fixed"/>
+        </xsl:if>
+        <xsl:if test="$on-page">
+          <!-- Otherwise the cells' left and right margins leave white gaps at the page's edges -->
+          <w:tblCellMar>
+            <w:top w:w="0" w:type="dxa"/>
+            <w:left w:w="0" w:type="dxa"/>
+            <w:bottom w:w="0" w:type="dxa"/>
+            <w:right w:w="0" w:type="dxa"/>
+          </w:tblCellMar>
+        </xsl:if>
         <w:tblLook w:val="0600" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/>
       </w:tblPr>
+      <xsl:if test="@data-grid">
+        <w:tblGrid>
+          <xsl:for-each select="str:tokenize(@data-grid, ' ')">
+            <w:gridCol w:w="{.}"/>
+          </xsl:for-each>
+        </w:tblGrid>
+      </xsl:if>
       <xsl:apply-templates />
     </w:tbl>
   </xsl:template>
@@ -46,9 +87,16 @@
     </xsl:choose>
   </xsl:template>
 
+  <!-- Rows without text are left out, unless something in them shows: a height, a fill, borders or an image -->
   <xsl:template match="tr">
-    <xsl:if test="string-length(.) > 0">
+    <xsl:if test="string-length(.) > 0 or @data-height-twips or descendant::img
+                  or *[self::td or self::th][contains(@class, 'ms-fill-') or contains(@class, 'ms-border-')]">
       <w:tr>
+        <xsl:if test="@data-height-twips">
+          <w:trPr>
+            <w:trHeight w:val="{@data-height-twips}" w:hRule="exact"/>
+          </w:trPr>
+        </xsl:if>
         <xsl:apply-templates />
       </w:tr>
     </xsl:if>
@@ -57,26 +105,54 @@
   <xsl:template match="th">
     <w:tc>
       <xsl:call-template name="table-cell-properties"/>
-      <w:p>
-        <w:r>
-          <w:rPr>
-            <w:b />
-          </w:rPr>
-          <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-        </w:r>
-      </w:p>
+      <xsl:choose>
+        <xsl:when test="../@data-height-twips and count(*|text()) = 0">
+          <xsl:call-template name="compact-paragraph"/>
+        </xsl:when>
+        <xsl:otherwise>
+          <w:p>
+            <w:r>
+              <w:rPr>
+                <w:b />
+              </w:rPr>
+              <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
+            </w:r>
+          </w:p>
+        </xsl:otherwise>
+      </xsl:choose>
     </w:tc>
   </xsl:template>
 
   <xsl:template match="td">
     <w:tc>
       <xsl:call-template name="table-cell-properties"/>
-      <xsl:call-template name="block">
-        <xsl:with-param name="current" select="." />
-        <xsl:with-param name="class" select="@class" />
-        <xsl:with-param name="style" select="@style" />
-      </xsl:call-template>
+      <xsl:choose>
+        <xsl:when test="../@data-height-twips and count(*|text()) = 0">
+          <xsl:call-template name="compact-paragraph"/>
+        </xsl:when>
+        <xsl:otherwise>
+          <xsl:call-template name="block">
+            <xsl:with-param name="current" select="." />
+            <xsl:with-param name="class" select="@class" />
+            <xsl:with-param name="style" select="@style" />
+          </xsl:call-template>
+        </xsl:otherwise>
+      </xsl:choose>
     </w:tc>
+  </xsl:template>
+
+  <!-- A cell needs a paragraph. In a row of exact height an empty one is made as small as it can be, so
+       it fits in rows less than a line high (Word clips it either way) -->
+  <xsl:template name="compact-paragraph">
+    <w:p>
+      <w:pPr>
+        <w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>
+        <w:rPr>
+          <w:sz w:val="2"/>
+          <w:szCs w:val="2"/>
+        </w:rPr>
+      </w:pPr>
+    </w:p>
   </xsl:template>
 
   <xsl:template name="block">
@@ -137,8 +213,15 @@
     </w:tblBorders>
   </xsl:template>
 
+  <!-- Children in the order CT_TcPr requires: tcW, gridSpan, tcBorders, shd -->
   <xsl:template name="table-cell-properties">
     <w:tcPr>
+      <xsl:if test="@data-cell-width">
+        <w:tcW w:w="{@data-cell-width}" w:type="dxa"/>
+      </xsl:if>
+      <xsl:if test="@colspan &gt; 1">
+        <w:gridSpan w:val="{@colspan}"/>
+      </xsl:if>
       <xsl:if test="contains(@class, 'ms-border-')">
         <w:tcBorders>
           <xsl:for-each select="str:tokenize(@class, ' ')">
@@ -151,9 +234,6 @@
       <xsl:if test="contains(@class, 'ms-fill-')">
         <xsl:variable name="cell-bg" select="str:tokenize(substring-after(@class, 'ms-fill-'), ' ')[1]"/>
         <w:shd w:val="clear" w:color="auto" w:fill="{$cell-bg}" />
-      </xsl:if>
-      <xsl:if test="@colspan &gt; 1">
-        <w:gridSpan w:val="{@colspan}"/>
       </xsl:if>
     </w:tcPr>
   </xsl:template>

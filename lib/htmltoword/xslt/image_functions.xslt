@@ -83,14 +83,15 @@
 
 
 
-  <!-- Convert em and pixel sizes to inches. Inspired by from:
+  <!-- Convert em, px, cm, mm, in and pt sizes to EMUs. Inspired by from:
   http://docbook.sourceforge.net/release/xsl/1.76.1/doc/lib/length-in-points.html
   EMU info from:  https://startbigthinksmall.wordpress.com/2010/01/04/points-inches-and-emus-measuring-units-in-office-open-xml/
    -->
   <xsl:template name="length-in-emus">
     <xsl:param name="length" select="'0px'"/>
     <xsl:param name="em.size" select="6.02250006023"/>
-    <xsl:param name="pixels.per.inch" select="90"/>
+    <!-- As browsers and Word: a css pixel is 1/96 inch -->
+    <xsl:param name="pixels.per.inch" select="96"/>
     <xsl:variable name="emus.per.inch" select="914400"/>
 
     <xsl:variable name="magnitude">
@@ -110,6 +111,18 @@
         </xsl:when>
         <xsl:when test="$units = 'em'">
           <xsl:value-of select="$magnitude div $em.size"/>
+        </xsl:when>
+        <xsl:when test="$units = 'cm'">
+          <xsl:value-of select="$magnitude div 2.54"/>
+        </xsl:when>
+        <xsl:when test="$units = 'mm'">
+          <xsl:value-of select="$magnitude div 25.4"/>
+        </xsl:when>
+        <xsl:when test="$units = 'in'">
+          <xsl:value-of select="$magnitude"/>
+        </xsl:when>
+        <xsl:when test="$units = 'pt'">
+          <xsl:value-of select="$magnitude div 72"/>
         </xsl:when>
         <xsl:otherwise>
           <xsl:message>
