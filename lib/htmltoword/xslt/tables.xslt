@@ -111,12 +111,13 @@
         </xsl:when>
         <xsl:otherwise>
           <w:p>
-            <w:r>
-              <w:rPr>
-                <w:b />
-              </w:rPr>
-              <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-            </w:r>
+            <xsl:call-template name="text-runs">
+              <xsl:with-param name="run-properties">
+                <w:rPr>
+                  <w:b />
+                </w:rPr>
+              </xsl:with-param>
+            </xsl:call-template>
           </w:p>
         </xsl:otherwise>
       </xsl:choose>

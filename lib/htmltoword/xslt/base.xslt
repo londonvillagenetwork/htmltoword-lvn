@@ -71,6 +71,53 @@
     </w:r>
   </xsl:template>
 
+  <!--
+    Runs for the text of the current element, each with run-properties (a w:rPr). A br in it, however deep,
+    is a line break within the paragraph, as Shift+Enter makes in Word. Without one it is a single run.
+  -->
+  <xsl:template name="text-runs">
+    <xsl:param name="run-properties"/>
+    <xsl:choose>
+      <xsl:when test="descendant::br">
+        <xsl:call-template name="text-runs-with-breaks">
+          <xsl:with-param name="run-properties" select="$run-properties"/>
+        </xsl:call-template>
+      </xsl:when>
+      <xsl:otherwise>
+        <w:r>
+          <xsl:copy-of select="$run-properties"/>
+          <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
+        </w:r>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <!-- Walks the children in turn rather than selecting descendant::text() | descendant::br, as libxslt
+       doesn't always put that union of text and elements in document order -->
+  <xsl:template name="text-runs-with-breaks">
+    <xsl:param name="run-properties"/>
+    <xsl:for-each select="node()">
+      <xsl:choose>
+        <xsl:when test="self::br">
+          <w:r>
+            <w:br/>
+          </w:r>
+        </xsl:when>
+        <xsl:when test="self::text()">
+          <w:r>
+            <xsl:copy-of select="$run-properties"/>
+            <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
+          </w:r>
+        </xsl:when>
+        <xsl:otherwise>
+          <xsl:call-template name="text-runs-with-breaks">
+            <xsl:with-param name="run-properties" select="$run-properties"/>
+          </xsl:call-template>
+        </xsl:otherwise>
+      </xsl:choose>
+    </xsl:for-each>
+  </xsl:template>
+
   <xsl:template match="pre">
     <w:p>
       <xsl:apply-templates />
@@ -97,12 +144,13 @@
         <w:pStyle w:val="Heading{substring(name(.),$length)}"/>
         <xsl:call-template name="colored-text"/>
       </w:pPr>
-      <w:r>
-        <w:rPr>
-          <xsl:call-template name="colored-text"/>
-        </w:rPr>
-        <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-      </w:r>
+      <xsl:call-template name="text-runs">
+        <xsl:with-param name="run-properties">
+          <w:rPr>
+            <xsl:call-template name="colored-text"/>
+          </w:rPr>
+        </xsl:with-param>
+      </xsl:call-template>
     </w:p>
   </xsl:template>
 
@@ -273,21 +321,23 @@
     <xsl:choose>
       <xsl:when test="preceding-sibling::h1 or preceding-sibling::h2 or preceding-sibling::h3 or preceding-sibling::h4 or preceding-sibling::h5 or preceding-sibling::h6 or preceding-sibling::table or preceding-sibling::p or preceding-sibling::ol or preceding-sibling::ul or preceding-sibling::div or following-sibling::h1 or following-sibling::h2 or following-sibling::h3 or following-sibling::h4 or following-sibling::h5 or following-sibling::h6 or following-sibling::table or following-sibling::p or following-sibling::ol or following-sibling::ul or following-sibling::div">
         <w:p>
-          <w:r>
-            <w:rPr>
-              <w:highlight w:val="{$color}"/>
-            </w:rPr>
-            <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-          </w:r>
+          <xsl:call-template name="text-runs">
+            <xsl:with-param name="run-properties">
+              <w:rPr>
+                <w:highlight w:val="{$color}"/>
+              </w:rPr>
+            </xsl:with-param>
+          </xsl:call-template>
         </w:p>
       </xsl:when>
       <xsl:otherwise>
-        <w:r>
-          <w:rPr>
-            <w:highlight w:val="{$color}"/>
-          </w:rPr>
-          <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-        </w:r>
+        <xsl:call-template name="text-runs">
+          <xsl:with-param name="run-properties">
+            <w:rPr>
+              <w:highlight w:val="{$color}"/>
+            </w:rPr>
+          </xsl:with-param>
+        </xsl:call-template>
       </xsl:otherwise>
     </xsl:choose>
   </xsl:template>
@@ -297,21 +347,23 @@
     <xsl:choose>
       <xsl:when test="preceding-sibling::h1 or preceding-sibling::h2 or preceding-sibling::h3 or preceding-sibling::h4 or preceding-sibling::h5 or preceding-sibling::h6 or preceding-sibling::table or preceding-sibling::p or preceding-sibling::ol or preceding-sibling::ul or preceding-sibling::div or following-sibling::h1 or following-sibling::h2 or following-sibling::h3 or following-sibling::h4 or following-sibling::h5 or following-sibling::h6 or following-sibling::table or following-sibling::p or following-sibling::ol or following-sibling::ul or following-sibling::div">
         <w:p>
-          <w:r>
-            <w:rPr>
-              <xsl:call-template name="colored-text"/>
-            </w:rPr>
-            <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-          </w:r>
+          <xsl:call-template name="text-runs">
+            <xsl:with-param name="run-properties">
+              <w:rPr>
+                <xsl:call-template name="colored-text"/>
+              </w:rPr>
+            </xsl:with-param>
+          </xsl:call-template>
         </w:p>
       </xsl:when>
       <xsl:otherwise>
-        <w:r>
-          <w:rPr>
-            <xsl:call-template name="colored-text"/>
-          </w:rPr>
-          <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-        </w:r>
+        <xsl:call-template name="text-runs">
+          <xsl:with-param name="run-properties">
+            <w:rPr>
+              <xsl:call-template name="colored-text"/>
+            </w:rPr>
+          </xsl:with-param>
+        </xsl:call-template>
       </xsl:otherwise>
     </xsl:choose>
   </xsl:template>

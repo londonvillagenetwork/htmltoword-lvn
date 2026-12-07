@@ -155,6 +155,19 @@ To create page breaks simply add a div with class -page-break ie:
 <div class="-page-break"></div>
 ````
 
+### Line breaks
+
+A `<br>` in a paragraph, heading (`h1`–`h6`) or table header cell, including inside inline elements such as `span`,
+`b` or `a`, is a line break within the same paragraph, as Shift+Enter makes in Word. The paragraph keeps its style, so
+a heading stays one heading over two lines:
+
+```html
+<h3>Impact report<br>2026</h3>
+<p>Line one<br>Line two</p>
+```
+
+A `<br>` directly in a `div`, `li` or `td` starts a new paragraph instead.
+
 ### Images
 Support for images is very basic. Images can be accessed via URL (`http://` or `https://`) or given inline as PNG or
 JPEG base64 data URIs. Local file paths are never read. If the image doesn't have correctly defined it's width and
