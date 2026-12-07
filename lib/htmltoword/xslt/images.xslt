@@ -165,18 +165,8 @@
         <xsl:otherwise>left</xsl:otherwise>
       </xsl:choose>
     </xsl:variable>
-    <!-- Word's default gap between a wrapped image and the text: 0.125in -->
-    <xsl:variable name="distance">
-      <xsl:choose>
-        <xsl:when test="$wrap = 'behind' or $wrap = 'in-front'">0</xsl:when>
-        <xsl:otherwise>114300</xsl:otherwise>
-      </xsl:choose>
-    </xsl:variable>
-    <wp:anchor simplePos="0" locked="0" layoutInCell="1" allowOverlap="1">
-      <xsl:attribute name="distT"><xsl:value-of select="$distance"/></xsl:attribute>
-      <xsl:attribute name="distB"><xsl:value-of select="$distance"/></xsl:attribute>
-      <xsl:attribute name="distL"><xsl:value-of select="$distance"/></xsl:attribute>
-      <xsl:attribute name="distR"><xsl:value-of select="$distance"/></xsl:attribute>
+    <!-- Word's defaults when a picture's wrapping is changed: 0.125in between it and the text left and right -->
+    <wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" locked="0" layoutInCell="1" allowOverlap="1">
       <!-- Stacking order: later images above earlier ones -->
       <xsl:attribute name="relativeHeight"><xsl:value-of select="251659264 + count(preceding::img)"/></xsl:attribute>
       <xsl:attribute name="behindDoc"><xsl:value-of select="number($wrap = 'behind')"/></xsl:attribute>
