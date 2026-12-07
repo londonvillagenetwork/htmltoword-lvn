@@ -396,4 +396,22 @@ describe "XSLT to include images" do
       expect(drawing('data-wrap="inline" style="float:right;width:250px;height:100px"').at_xpath('inline')).not_to be_nil
     end
   end
+
+  describe "sizes" do
+    def extents(style)
+      html = %(<html><body><p><img src="https://placehold.it/250x100.png" style="#{style}"></p></body></html>)
+      wordml = Htmltoword::Document.new(template_file(nil)).transform_doc_xml(Nokogiri::HTML(html))
+      Nokogiri::XML(wordml).remove_namespaces!.xpath('//extent | //xfrm/ext').map { |node| [node['cx'], node['cy']] }
+    end
+
+    # Word rejects a drawing whose size isn't a whole number of EMUs
+    it "rounds sizes to whole EMUs" do
+      # 1.1em is 167013.69... EMUs, 10.00001px is 101600.1016 EMUs
+      expect(extents('width:1.1em;height:10.00001px')).to eq([%w[167014 101600]] * 2)
+    end
+
+    it "keeps sizes that are already whole EMUs" do
+      expect(extents('width:32.6px;height:20px')).to eq([%w[331216 203200]] * 2)
+    end
+  end
 end

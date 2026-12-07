@@ -1,29 +1,49 @@
 require_relative 'helpers/watermark_helper'
+require_relative 'helpers/page_number_helper'
 
 module Htmltoword
   class Document
     include XSLTHelper
+    include Htmltoword::Helpers::PageNumberHelper
     # 1 cm = 567 twips (Word's unit of measurement)
     CM_TO_TWIPS = 567
     DEFAULT_HEADER_FOOTER_TWIPS = 708
     DEFAULT_GUTTER_TWIPS = 0
 
+    RELATIONSHIPS_NAMESPACE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    WORDML_NAMESPACE = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+
+    # The header and footer parts made by #add_header_footer
+    HEADER_FOOTER_PARTS = {
+      header: { path: 'word/header_htmltoword.xml', root: 'hdr', reference: 'headerReference', style: 'Header',
+                page_number_position: :top, media_prefix: 'header_image' },
+      footer: { path: 'word/footer_htmltoword.xml', root: 'ftr', reference: 'footerReference', style: 'Footer',
+                page_number_position: :bottom, media_prefix: 'footer_image' }
+    }.freeze
+
     class << self
       include TemplatesHelper
       include Htmltoword::Helpers::WatermarkHelper
-      def create(content, template_name = nil, extras = false, margins: nil, watermark: nil)
+      # header and footer: HTML for the header and footer of every page.
+      # page_numbers: true, or a hash with :position (:bottom, the default, or :top) and :format, the name of
+      # a design in Word's Page Number gallery ('Accent Bar 1', the default; see PAGE_NUMBER_FORMATS).
+      def create(content, template_name = nil, extras = false, margins: nil, watermark: nil,
+                 header: nil, footer: nil, page_numbers: nil)
         template_name += extension if template_name && !template_name.end_with?(extension)
         document = new(template_file(template_name))
         document.replace_files(content, extras)
+        document.add_header_footer(header: header, footer: footer, page_numbers: page_numbers, extras: extras)
         docx_content = document.generate
         docx_content = apply_margins_to_docx(docx_content, margins) if margins
         docx_content = apply_watermark_to_docx(docx_content, watermark) if watermark
         docx_content
       end
 
-      def create_and_save(content, file_path, template_name = nil, extras = false, margins: nil, watermark: nil)
+      def create_and_save(content, file_path, template_name = nil, extras = false, margins: nil, watermark: nil,
+                          header: nil, footer: nil, page_numbers: nil)
         File.open(file_path, 'wb') do |out|
-          out << create(content, template_name, extras, margins: margins, watermark: watermark)
+          out << create(content, template_name, extras, margins: margins, watermark: watermark,
+                                                       header: header, footer: footer, page_numbers: page_numbers)
         end
       end
 
@@ -317,6 +337,7 @@ module Htmltoword
       @replaceable_files = {}
       @template_path = template_path
       @image_files = []
+      @header_footer_parts = {}
     end
 
     #
@@ -325,13 +346,18 @@ module Htmltoword
     def generate
       Zip::File.open(@template_path) do |template_zip|
         relations_xml, template_relation_ids = merge_template_relations(template_zip)
+        relations_xml, header_footer_ids = add_header_footer_relations(relations_xml)
         buffer = Zip::OutputStream.write_buffer do |out|
           template_zip.each do |entry|
+            # Parts of the template with the same name as ours are replaced by them
+            next if header_footer_entries.include?(entry.name)
+
             out.put_next_entry entry.name
             if @replaceable_files[entry.name] && entry.name == Document.doc_xml_file
               source = rename_relationship_ids(entry.get_input_stream.read, template_relation_ids)
               # Change only the body of document. TODO: Improve this...
               source = source.sub(/(<w:body>)((.|\n)*?)(<w:sectPr)/, "\\1#{@replaceable_files[entry.name]}\\4")
+              source = add_header_footer_references(source, header_footer_ids)
               out.write(source)
             elsif @replaceable_files[entry.name] && entry.name == Document.relations_xml_file
               out.write(relations_xml)
@@ -340,12 +366,14 @@ module Htmltoword
             elsif entry.name == Document.content_types_xml_file
               raw_file = entry.get_input_stream.read
               content_types = @image_files.empty? ? raw_file : inject_image_content_types(raw_file)
+              content_types = inject_header_footer_content_types(content_types)
 
               out.write(content_types)
             else
               out.write(template_zip.read(entry.name))
             end
           end
+          write_header_footer_parts(out, template_zip)
           unless @image_files.empty?
             # stream the image files into the media folder
             @image_files.each do |hash|
@@ -381,6 +409,23 @@ module Htmltoword
       transform_and_replace(transformed_source, document_xslt(extras), Document.doc_xml_file, extras)
     end
 
+    # Converts the header and footer HTML into header and footer parts, written by #generate, which every
+    # section uses as its default header and footer. They replace the template's default header or footer
+    # of the same kind; its first-page and even-page ones are kept. A page number is put at the end of the
+    # footer, or at the start of the header for page numbers at the top of the page.
+    def add_header_footer(header: nil, footer: nil, page_numbers: nil, extras: false)
+      page_number = page_number_options(page_numbers)
+
+      { header: header, footer: footer }.each do |kind, html|
+        numbered = page_number && page_number[:position] == HEADER_FOOTER_PARTS[kind][:page_number_position]
+        next if html.to_s.strip.empty? && !numbered
+
+        part = html.to_s.strip.empty? ? { content: '', relations: nil } : transform_header_footer(html, kind, extras)
+        part[:page_number] = page_number[:format] if numbered
+        @header_footer_parts[kind] = part
+      end
+    end
+
     private
 
     def transform_and_replace(source, stylesheet_path, file, remove_ns = false)
@@ -393,7 +438,7 @@ module Htmltoword
     #generates an array of hashes with filename and full url or data
     #for all images to be embeded in the word document. Each embedded image is tagged with
     #data-media-filename, which relations.xslt uses as its relationship target
-    def local_images(source)
+    def local_images(source, prefix = 'image')
       source.css('img').each_with_index do |image, i|
         src = image['src'].to_s
         # images.xslt leaves out images without a size; drop them so they aren't downloaded either
@@ -405,13 +450,13 @@ module Htmltoword
         data_image = parse_data_image(src)
         if data_image
           ext = data_image[:ext]
-          filename = "image#{i + 1}.#{ext}"
+          filename = "#{prefix}#{i + 1}.#{ext}"
           # images.xslt names the picture after data-filename or the last part of the src
           image['data-filename'] = filename if image['data-filename'].to_s.strip.empty?
           @image_files << { filename: filename, data: data_image[:data], ext: ext }
         elsif image['data-external'] != 'true'
           ext = image_extension(image['data-filename'], src)
-          filename = "image#{i + 1}.#{ext}"
+          filename = "#{prefix}#{i + 1}.#{ext}"
           @image_files << { filename: filename, url: src, ext: ext }
         else
           next
@@ -498,6 +543,173 @@ module Htmltoword
       return source if ids.empty?
 
       source.gsub(/(\sr:\w+=")([^"]*)(")/) { "#{$1}#{ids.fetch($2, $2)}#{$3}" }
+    end
+
+    def transform_header_footer(html, kind, extras)
+      original_source = Nokogiri::HTML(html.to_s.gsub(/>\s+</, '><'))
+      source = xslt(stylesheet_name: 'cleanup').transform(original_source)
+      # Named apart from the body's images, which share word/media
+      local_images(source, HEADER_FOOTER_PARTS[kind][:media_prefix])
+      relations = xslt(stylesheet_path: xslt_path('relations')).apply_to(source)
+      transformed_source = xslt(stylesheet_name: 'cleanup').transform(source)
+      transformed_source = xslt(stylesheet_name: 'inline_elements').transform(transformed_source)
+      # Namespaces are kept: the part is parsed on its own when it is written
+      { content: xslt(stylesheet_path: document_xslt(extras)).apply_to(transformed_source), relations: relations }
+    end
+
+    def header_footer_entries
+      @header_footer_parts.keys.flat_map do |kind|
+        path = HEADER_FOOTER_PARTS[kind][:path]
+        [path, part_relations_path(path)]
+      end
+    end
+
+    def part_relations_path(path)
+      "#{File.dirname(path)}/_rels/#{File.basename(path)}.rels"
+    end
+
+    # Adds the relationships to the header and footer parts; returns them with their ids by kind
+    def add_header_footer_relations(relations_xml)
+      return [relations_xml, {}] if @header_footer_parts.empty? || relations_xml.nil?
+
+      doc = Nokogiri::XML(relations_xml)
+      next_id = doc.xpath('//xmlns:Relationship').filter_map { |node| node['Id'][/\ArId(\d+)\z/, 1]&.to_i }.max.to_i + 1
+      ids = {}
+      @header_footer_parts.each_key do |kind|
+        path = HEADER_FOOTER_PARTS[kind][:path]
+        # A relationship the template already has to a part of the same name is dropped: ours replaces it
+        doc.xpath('//xmlns:Relationship').each { |node| node.remove if node['Target'] == path.delete_prefix('word/') }
+
+        node = Nokogiri::XML::Node.new('Relationship', doc)
+        node['Id'] = ids[kind] = "rId#{next_id}"
+        node['Type'] = "#{RELATIONSHIPS_NAMESPACE}/#{kind}"
+        node['Target'] = path.delete_prefix('word/')
+        doc.root.add_child(node)
+        next_id += 1
+      end
+
+      [doc.to_xml, ids]
+    end
+
+    # Every section gets our part as its default header or footer. A reference without w:type is a
+    # default one too, so it is replaced as well.
+    def add_header_footer_references(source, ids)
+      return source if ids.empty?
+
+      doc = Nokogiri::XML(source)
+      doc.root.add_namespace_definition('r', RELATIONSHIPS_NAMESPACE) unless doc.root.namespaces.value?(RELATIONSHIPS_NAMESPACE)
+      namespaces = { 'w' => WORDML_NAMESPACE }
+      w = doc.root.namespace_definitions.find { |ns| ns.href == WORDML_NAMESPACE }
+      r_prefix = doc.root.namespace_definitions.find { |ns| ns.href == RELATIONSHIPS_NAMESPACE }.prefix
+
+      doc.xpath('//w:sectPr', namespaces).each do |sect_pr|
+        # Each is put first, so the footer's goes in before the header's
+        ids.to_a.reverse_each do |kind, id|
+          element = HEADER_FOOTER_PARTS[kind][:reference]
+          sect_pr.xpath("w:#{element}[not(@w:type) or @w:type='default']", namespaces).each(&:remove)
+
+          reference = Nokogiri::XML::Node.new(element, doc)
+          reference.namespace = w
+          reference['w:type'] = 'default'
+          reference["#{r_prefix}:id"] = id
+          # CT_SectPr requires headerReference/footerReference before any other child (pgSz, pgMar, ...)
+          if (first_child = sect_pr.element_children.first)
+            first_child.add_previous_sibling(reference)
+          else
+            sect_pr.add_child(reference)
+          end
+        end
+      end
+
+      doc.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+    end
+
+    def inject_header_footer_content_types(source)
+      return source if @header_footer_parts.empty?
+
+      doc = Nokogiri::XML(source)
+      @header_footer_parts.each_key do |kind|
+        part_name = "/#{HEADER_FOOTER_PARTS[kind][:path]}"
+        doc.xpath("//xmlns:Override[@PartName='#{part_name}']").each(&:remove)
+
+        node = Nokogiri::XML::Node.new('Override', doc)
+        node['PartName'] = part_name
+        node['ContentType'] = "application/vnd.openxmlformats-officedocument.wordprocessingml.#{kind}+xml"
+        doc.root.add_child(node)
+      end
+      doc.to_xml
+    end
+
+    def write_header_footer_parts(out, template_zip)
+      return if @header_footer_parts.empty?
+
+      document_root = Nokogiri::XML(template_zip.read(Document.doc_xml_file)).root
+      styles_entry = template_zip.find_entry('word/styles.xml')
+      styles = styles_entry ? styles_entry.get_input_stream.read : ''
+      # docPr ids must be unique across the whole package
+      drawing_id = template_zip.glob('word/**/*.xml').flat_map do |entry|
+        entry.get_input_stream.read.scan(/<\w+:docPr\b[^>]*?\sid="(\d+)"/).flatten.map(&:to_i)
+      end.push(*@replaceable_files[Document.doc_xml_file].to_s.scan(/<\w+:docPr\b[^>]*?\sid="(\d+)"/).flatten.map(&:to_i)).max.to_i
+
+      @header_footer_parts.each do |kind, part|
+        definition = HEADER_FOOTER_PARTS[kind]
+        style = styles.include?(%(w:styleId="#{definition[:style]}")) ? definition[:style] : nil
+        doc, drawing_id = build_header_footer_part(kind, part, document_root, style, drawing_id)
+
+        out.put_next_entry(definition[:path])
+        out.write(doc.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML))
+
+        relations = header_footer_relations(part[:relations])
+        next unless relations
+
+        out.put_next_entry(part_relations_path(definition[:path]))
+        out.write(relations)
+      end
+    end
+
+    def build_header_footer_part(kind, part, document_root, style, drawing_id)
+      root = HEADER_FOOTER_PARTS[kind][:root]
+      # The document's namespaces, so the part reads like the body it was made with
+      declarations = document_root.namespace_definitions.map do |ns|
+        ns.prefix ? %(xmlns:#{ns.prefix}="#{ns.href}") : %(xmlns="#{ns.href}")
+      end
+      declarations << %(xmlns:w="#{WORDML_NAMESPACE}") unless document_root.namespaces.value?(WORDML_NAMESPACE)
+      declarations << %(xmlns:r="#{RELATIONSHIPS_NAMESPACE}") unless document_root.namespaces.value?(RELATIONSHIPS_NAMESPACE)
+      content = part[:content].to_s.sub(/\A\s*<\?xml[^>]*\?>/, '')
+      doc = Nokogiri::XML("<w:#{root} #{declarations.join(' ')}>#{content}</w:#{root}>") { |config| config.strict }
+      doc.xpath('//comment()').remove
+
+      # The XSLT numbers the drawings from 1 in each part
+      doc.xpath('//*[local-name()="docPr"]').each do |doc_pr|
+        drawing_id += 1
+        doc_pr['id'] = drawing_id.to_s
+      end
+
+      if part[:page_number]
+        paragraph = page_number_paragraph(part[:page_number], HEADER_FOOTER_PARTS[kind][:page_number_position], style: style)
+        if kind == :header && (first = doc.root.element_children.first)
+          first.add_previous_sibling(paragraph)
+        else
+          doc.root.add_child(paragraph)
+        end
+      end
+
+      # A header or footer must end with a paragraph, also after a table
+      doc.root.add_child('<w:p/>') unless doc.root.element_children.last&.name == 'p'
+      [doc, drawing_id]
+    end
+
+    # Only the part's own links and images: relations.xslt also lists the document's fixed parts
+    def header_footer_relations(relations_xml)
+      return nil unless relations_xml
+
+      doc = Nokogiri::XML(relations_xml)
+      doc.xpath('//xmlns:Relationship').each do |node|
+        node.remove unless TEMPLATE_BODY_RELATIONSHIP_TYPES.include?(node['Type'])
+      end
+      return nil if doc.xpath('//xmlns:Relationship').empty?
+
+      doc.to_xml
     end
 
     def inject_image_content_types(source)

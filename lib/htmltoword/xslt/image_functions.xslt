@@ -121,7 +121,8 @@
       </xsl:choose>
     </xsl:variable>
 
-    <xsl:value-of select="$inches * $emus.per.inch"/>
+    <!-- EMUs are whole numbers (ST_PositiveCoordinate); a fraction makes Word reject the file -->
+    <xsl:value-of select="round($inches * $emus.per.inch)"/>
   </xsl:template>
 
   <!-- template as function used to get the width or height of an image in points. -->

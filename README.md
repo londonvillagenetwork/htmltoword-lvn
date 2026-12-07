@@ -192,6 +192,34 @@ Examples:
 <img src="http://placehold.it/250x100.png" style="float: left; width: 250px; height: 100px">
 ```
 
+### Headers, footers and page numbers
+
+`header:` and `footer:` take HTML, converted like the body, which is shown on every page. `page_numbers:` adds a page
+number using one of the designs in Word's Page Number gallery:
+
+```ruby
+Htmltoword::Document.create(my_html,
+                            header: '<p>Quarterly report</p>',
+                            footer: '<p>Confidential</p>',
+                            page_numbers: true)
+
+Htmltoword::Document.create(my_html, page_numbers: { position: :top, format: 'Plain Number 2' })
+```
+
+| Option     | Values                                                                                | Default        |
+|------------|---------------------------------------------------------------------------------------|----------------|
+| `position` | `:bottom` (in the footer, after its content), `:top` (in the header, before its content) | `:bottom`      |
+| `format`   | `'Accent Bar 1'` (`1 \| Page`, left, with a thin bar), `'Plain Number 1'`, `'Plain Number 2'`, `'Plain Number 3'` (the number on the left, center or right), `'Bold Numbers 1'`, `'Bold Numbers 2'`, `'Bold Numbers 3'` (`Page X of Y` on the left, center or right) | `'Accent Bar 1'` |
+
+Formats may also be given as symbols, such as `:plain_number_2`. With Rails, pass the same options to `render docx:`
+or `respond_with`.
+
+The header and footer replace the template's default header and footer of the same kind; a template's first-page and
+even-page headers and footers are kept. A watermark is added to the generated header.
+
+**Limitations:**
+- lists in a header or footer take their numbering from the body's lists
+
 ## Contributing / Extending
 
 Word docx files are essentially just a zipped collection of xml files and resources.
