@@ -40,6 +40,16 @@ darkGray | Dark Gray Highlighting Color
 lightGray | Light Gray Highlighting Color
 none | No Text Highlighting
 
+### Font size (included in readme)
+
+    <p style="font-size:10pt">10pt text</p>
+    <p data-size="10">10pt text</p>
+
+Sets the size of the text in the element and everything inside it, as `font-size` in `pt` or `px` (96 per inch) in
+the style, or `data-size` in points, which takes precedence. A nearer element's size overrides an outer one. Sizes are
+rounded to the nearest half-point, Word's unit, and also given to the paragraph mark. Other units (`em`, `%`,
+keywords) are ignored. See the README's Font sizes section.
+
 ### Text Align (not in readme)
 
 It looks like adding the following classes will align text in your word document appropriately.

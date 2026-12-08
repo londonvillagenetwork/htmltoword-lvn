@@ -45,6 +45,7 @@
     <w:p>
       <xsl:call-template name="text-alignment" />
       <w:r>
+        <xsl:call-template name="font-size-run-properties"/>
         <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
       </w:r>
     </w:p>
@@ -54,6 +55,7 @@
   <xsl:template match="br[not(ancestor::p) and not(ancestor::div) and not(ancestor::td|ancestor::li) or
                           (preceding-sibling::div or following-sibling::div or preceding-sibling::p or following-sibling::p)]">
     <w:p>
+      <xsl:call-template name="font-size-paragraph-properties"/>
       <w:r></w:r>
     </w:p>
   </xsl:template>
@@ -61,12 +63,14 @@
   <xsl:template match="br[(ancestor::li or ancestor::td) and
                           (preceding-sibling::div or following-sibling::div or preceding-sibling::p or following-sibling::p)]">
     <w:r>
+      <xsl:call-template name="font-size-run-properties"/>
       <w:br />
     </w:r>
   </xsl:template>
 
   <xsl:template match="br">
     <w:r>
+      <xsl:call-template name="font-size-run-properties"/>
       <w:br />
     </w:r>
   </xsl:template>
@@ -78,14 +82,16 @@
   <xsl:template name="text-runs">
     <xsl:param name="run-properties"/>
     <xsl:choose>
-      <xsl:when test="descendant::br">
+      <xsl:when test="descendant::br or descendant::*[@data-font-size-half-points]">
         <xsl:call-template name="text-runs-with-breaks">
           <xsl:with-param name="run-properties" select="$run-properties"/>
         </xsl:call-template>
       </xsl:when>
       <xsl:otherwise>
         <w:r>
-          <xsl:copy-of select="$run-properties"/>
+          <xsl:call-template name="sized-run-properties">
+            <xsl:with-param name="run-properties" select="$run-properties"/>
+          </xsl:call-template>
           <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
         </w:r>
       </xsl:otherwise>
@@ -100,12 +106,15 @@
       <xsl:choose>
         <xsl:when test="self::br">
           <w:r>
+            <xsl:call-template name="font-size-run-properties"/>
             <w:br/>
           </w:r>
         </xsl:when>
         <xsl:when test="self::text()">
           <w:r>
-            <xsl:copy-of select="$run-properties"/>
+            <xsl:call-template name="sized-run-properties">
+              <xsl:with-param name="run-properties" select="$run-properties"/>
+            </xsl:call-template>
             <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
           </w:r>
         </xsl:when>
@@ -120,6 +129,7 @@
 
   <xsl:template match="pre">
     <w:p>
+      <xsl:call-template name="font-size-paragraph-properties"/>
       <xsl:apply-templates />
     </w:p>
   </xsl:template>
@@ -142,7 +152,12 @@
     <w:p>
       <w:pPr>
         <w:pStyle w:val="Heading{substring(name(.),$length)}"/>
-        <xsl:call-template name="colored-text"/>
+        <xsl:if test="string-length(@data-color) > 0 or ancestor-or-self::*[@data-font-size-half-points]">
+          <w:rPr>
+            <xsl:call-template name="colored-text"/>
+            <xsl:call-template name="font-size"/>
+          </w:rPr>
+        </xsl:if>
       </w:pPr>
       <xsl:call-template name="text-runs">
         <xsl:with-param name="run-properties">
@@ -181,6 +196,7 @@
                 <w:ilvl w:val="0"/>
                 <w:numId w:val="0"/>
               </w:numPr>
+              <xsl:call-template name="paragraph-mark-properties"/>
             </w:pPr>
             <w:r></w:r>
           </w:p>
@@ -202,6 +218,7 @@
                     <w:numId w:val="0"/>
                   </w:numPr>
                   <w:ind w:left="{720 * ($ilvl + 1)}"/>
+                  <xsl:call-template name="paragraph-mark-properties"/>
                 </w:pPr>
                 <xsl:apply-templates/>
               </w:p>
@@ -214,6 +231,7 @@
                     <w:ilvl w:val="{$ilvl}"/>
                     <w:numId w:val="{$global_level}"/>
                   </w:numPr>
+                  <xsl:call-template name="paragraph-mark-properties"/>
                 </w:pPr>
                 <xsl:apply-templates/>
               </w:p>
@@ -236,6 +254,7 @@
 
   <xsl:template match="dt">
     <w:p>
+      <xsl:call-template name="font-size-paragraph-properties"/>
       <xsl:apply-templates/>
     </w:p>
   </xsl:template>
@@ -244,6 +263,7 @@
     <w:p>
       <w:pPr>
         <w:ind w:left="720"/>
+        <xsl:call-template name="paragraph-mark-properties"/>
       </w:pPr>
       <xsl:apply-templates/>
     </w:p>
@@ -271,6 +291,7 @@
         The div template will not create a w:p because the div contains a h2. Therefore we need to wrap the inline elements span|a|small in a p here.
       </xsl:comment>
     <w:p>
+      <xsl:call-template name="font-size-paragraph-properties"/>
       <xsl:choose>
         <xsl:when test="self::a[starts-with(@href, 'http://') or starts-with(@href, 'https://')]">
           <xsl:call-template name="link" />
@@ -300,7 +321,9 @@
         The div template will not create a w:p because the div contains a h2. Therefore we need to wrap the textnode in a p here.
       </xsl:comment>
     <w:p>
+      <xsl:call-template name="font-size-paragraph-properties"/>
       <w:r>
+        <xsl:call-template name="font-size-run-properties"/>
         <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
       </w:r>
     </w:p>
@@ -321,6 +344,7 @@
     <xsl:choose>
       <xsl:when test="preceding-sibling::h1 or preceding-sibling::h2 or preceding-sibling::h3 or preceding-sibling::h4 or preceding-sibling::h5 or preceding-sibling::h6 or preceding-sibling::table or preceding-sibling::p or preceding-sibling::ol or preceding-sibling::ul or preceding-sibling::div or following-sibling::h1 or following-sibling::h2 or following-sibling::h3 or following-sibling::h4 or following-sibling::h5 or following-sibling::h6 or following-sibling::table or following-sibling::p or following-sibling::ol or following-sibling::ul or following-sibling::div">
         <w:p>
+          <xsl:call-template name="font-size-paragraph-properties"/>
           <xsl:call-template name="text-runs">
             <xsl:with-param name="run-properties">
               <w:rPr>
@@ -347,6 +371,7 @@
     <xsl:choose>
       <xsl:when test="preceding-sibling::h1 or preceding-sibling::h2 or preceding-sibling::h3 or preceding-sibling::h4 or preceding-sibling::h5 or preceding-sibling::h6 or preceding-sibling::table or preceding-sibling::p or preceding-sibling::ol or preceding-sibling::ul or preceding-sibling::div or following-sibling::h1 or following-sibling::h2 or following-sibling::h3 or following-sibling::h4 or following-sibling::h5 or following-sibling::h6 or following-sibling::table or following-sibling::p or following-sibling::ol or following-sibling::ul or following-sibling::div">
         <w:p>
+          <xsl:call-template name="font-size-paragraph-properties"/>
           <xsl:call-template name="text-runs">
             <xsl:with-param name="run-properties">
               <w:rPr>
@@ -382,36 +407,66 @@
   <xsl:template match="text()">
     <xsl:if test="string-length(.) > 0">
       <w:r>
-        <xsl:if test="ancestor::i">
-          <w:rPr>
-            <w:i />
-          </w:rPr>
-        </xsl:if>
-        <xsl:if test="ancestor::b">
-          <w:rPr>
-            <w:b />
-          </w:rPr>
-        </xsl:if>
-        <xsl:if test="ancestor::u">
-          <w:rPr>
-            <w:u w:val="single"/>
-          </w:rPr>
-        </xsl:if>
-        <xsl:if test="ancestor::s">
-          <w:rPr>
-            <w:strike w:val="true"/>
-          </w:rPr>
-        </xsl:if>
-        <xsl:if test="ancestor::sub">
-          <w:rPr>
-            <w:vertAlign w:val="subscript"/>
-          </w:rPr>
-        </xsl:if>
-        <xsl:if test="ancestor::sup">
-          <w:rPr>
-            <w:vertAlign w:val="superscript"/>
-          </w:rPr>
-        </xsl:if>
+        <xsl:choose>
+          <!-- With a size, one w:rPr with its children in the order CT_RPr requires -->
+          <xsl:when test="ancestor::*[@data-font-size-half-points]">
+            <w:rPr>
+              <xsl:if test="ancestor::b">
+                <w:b />
+              </xsl:if>
+              <xsl:if test="ancestor::i">
+                <w:i />
+              </xsl:if>
+              <xsl:if test="ancestor::s">
+                <w:strike w:val="true"/>
+              </xsl:if>
+              <xsl:call-template name="font-size"/>
+              <xsl:if test="ancestor::u">
+                <w:u w:val="single"/>
+              </xsl:if>
+              <xsl:choose>
+                <xsl:when test="ancestor::sub">
+                  <w:vertAlign w:val="subscript"/>
+                </xsl:when>
+                <xsl:when test="ancestor::sup">
+                  <w:vertAlign w:val="superscript"/>
+                </xsl:when>
+              </xsl:choose>
+            </w:rPr>
+          </xsl:when>
+          <xsl:otherwise>
+            <xsl:if test="ancestor::i">
+              <w:rPr>
+                <w:i />
+              </w:rPr>
+            </xsl:if>
+            <xsl:if test="ancestor::b">
+              <w:rPr>
+                <w:b />
+              </w:rPr>
+            </xsl:if>
+            <xsl:if test="ancestor::u">
+              <w:rPr>
+                <w:u w:val="single"/>
+              </w:rPr>
+            </xsl:if>
+            <xsl:if test="ancestor::s">
+              <w:rPr>
+                <w:strike w:val="true"/>
+              </w:rPr>
+            </xsl:if>
+            <xsl:if test="ancestor::sub">
+              <w:rPr>
+                <w:vertAlign w:val="subscript"/>
+              </w:rPr>
+            </xsl:if>
+            <xsl:if test="ancestor::sup">
+              <w:rPr>
+                <w:vertAlign w:val="superscript"/>
+              </w:rPr>
+            </xsl:if>
+          </xsl:otherwise>
+        </xsl:choose>
         <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
       </w:r>
     </xsl:if>
@@ -433,9 +488,12 @@
         <xsl:otherwise></xsl:otherwise>
       </xsl:choose>
     </xsl:variable>
-    <xsl:if test="string-length(normalize-space($alignment)) > 0">
+    <xsl:if test="string-length(normalize-space($alignment)) > 0 or ancestor-or-self::*[@data-font-size-half-points]">
       <w:pPr>
-        <w:jc w:val="{$alignment}"/>
+        <xsl:if test="string-length(normalize-space($alignment)) > 0">
+          <w:jc w:val="{$alignment}"/>
+        </xsl:if>
+        <xsl:call-template name="paragraph-mark-properties"/>
       </w:pPr>
     </xsl:if>
   </xsl:template>

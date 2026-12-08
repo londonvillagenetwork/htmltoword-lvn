@@ -3,6 +3,7 @@ require_relative 'helpers/watermark_helper'
 require_relative 'helpers/page_number_helper'
 require_relative 'helpers/table_layout_helper'
 require_relative 'helpers/language_helper'
+require_relative 'helpers/font_size_helper'
 
 module Htmltoword
   class Document
@@ -11,6 +12,7 @@ module Htmltoword
     include Htmltoword::Helpers::TableLayoutHelper
     include Htmltoword::Helpers::LanguageHelper
     include Htmltoword::Helpers::ImageSizeHelper
+    include Htmltoword::Helpers::FontSizeHelper
     DEFAULT_PAGE_WIDTH_TWIPS = 12_240 # Letter
     DEFAULT_MARGIN_TWIPS = 1_440
     # 1 cm = 567 twips (Word's unit of measurement)
@@ -430,6 +432,7 @@ module Htmltoword
       transformed_source = xslt(stylesheet_name: 'cleanup').transform(source)
       transformed_source = xslt(stylesheet_name: 'inline_elements').transform(transformed_source)
       layout_tables(transformed_source, page_metrics)
+      resolve_font_sizes(transformed_source)
       transform_and_replace(transformed_source, document_xslt(extras), Document.doc_xml_file, extras)
     end
 
@@ -648,6 +651,7 @@ module Htmltoword
       transformed_source = xslt(stylesheet_name: 'cleanup').transform(source)
       transformed_source = xslt(stylesheet_name: 'inline_elements').transform(transformed_source)
       layout_tables(transformed_source, page_metrics)
+      resolve_font_sizes(transformed_source)
       # Namespaces are kept: the part is parsed on its own when it is written
       { content: xslt(stylesheet_path: document_xslt(extras)).apply_to(transformed_source), relations: relations }
     end

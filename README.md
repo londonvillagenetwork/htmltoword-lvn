@@ -147,6 +147,26 @@ You can add highlighting to text by wrapping it in a span with class h and addin
 <span class="h" data-style="green">This text will have a green highlight</span>
 ```
 
+### Font sizes
+
+A css `font-size` in `pt` or `px` (96 per inch, as for images), or `data-size` in points, sets the size of the text in
+an element and everything in it: `p`, `div`, `span`, `li`, `td`, `th`, headings and so on. `data-size` takes
+precedence over the style. A size on an inner element overrides an outer one:
+
+```html
+<p style="font-size:10pt">Small text<br>after a break, <b>bold</b> or <a href="https://example.com">linked</a></p>
+<div data-size="9">
+  <p>9pt</p>
+  <p>9pt and <span style="font-size:12px">9pt as well</span></p>
+</div>
+<ul style="font-size:14px"><li>10.5pt</li></ul>
+```
+
+Word sizes text in half-points, so a size is rounded to the nearest half-point (`13px`, 9.75pt, becomes 10pt). The
+paragraph mark gets the size too, so the end of a paragraph doesn't keep the template's larger line height. Other
+units, such as `em`, `%` or `small`, are ignored and the text keeps the template's size. The same applies in headers
+and footers.
+
 ### Page breaks
 
 To create page breaks simply add a div with class -page-break ie:

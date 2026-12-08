@@ -111,6 +111,7 @@
         </xsl:when>
         <xsl:otherwise>
           <w:p>
+            <xsl:call-template name="font-size-paragraph-properties"/>
             <xsl:call-template name="text-runs">
               <xsl:with-param name="run-properties">
                 <w:rPr>
