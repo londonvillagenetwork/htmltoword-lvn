@@ -180,7 +180,7 @@ describe 'Font sizes' do
 
     it 'sizes the runs and paragraph marks of the header and the footer' do
       files = read_docx(Htmltoword::Document.create('<p>Body</p>',
-                                                    header: '<p style="font-size:10pt">Head <b>bold<br>two</b></p>',
+                                                    header: '<p style="font-size:10pt">Head <b>bold</b><br>two</p>',
                                                     footer: '<p data-size="8">Foot <a href="https://example.com">link</a></p>'))
 
       header = Nokogiri::XML(files['word/header_htmltoword.xml']) { |config| config.strict }

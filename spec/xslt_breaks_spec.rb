@@ -501,6 +501,24 @@ describe "XSLT to align div, p and td tags" do
       expect(paragraphs('<h3><span>x<br>y</span> z</h3>')).to eq([['x', :br, 'y', ' z']])
     end
 
+    it "keeps a break that follows an inline element, and the text after it" do
+      expect(paragraphs('<p>Head <b>bold</b><br>two</p>')).to eq([['Head ', 'bold', :br, 'two']])
+      expect(paragraphs('<p>see <a href="https://example.com">link</a> then<br>next</p>'))
+        .to eq([['see ', 'link', ' then', :br, 'next']])
+      expect(paragraphs('<p><i>a</i><br><b>b</b><br>c</p>')).to eq([['a', :br, 'b', :br, 'c']])
+      expect(paragraphs('<h2>Title <b>bold</b><br>two</h2>')).to eq([['Title ', 'bold', :br, 'two']])
+      expect(paragraphs('<table><tr><th>Name <b>b</b><br>(full)</th></tr></table>')).to eq([['Name ', 'b', :br, '(full)']])
+    end
+
+    it "keeps an image that follows an inline element, and the text after it" do
+      wordml = Htmltoword::Document.new(template_file(nil))
+                                   .transform_doc_xml(Nokogiri::HTML('<p>x <b>b</b><img src="http://a/b.png" style="width:1px;height:1px">after</p>'))
+      paragraph = Nokogiri::XML("<root>#{wordml}</root>").remove_namespaces!.at_xpath('//p')
+
+      expect(paragraph.xpath('.//drawing').size).to eq(1)
+      expect(paragraph.xpath('.//t').map(&:text)).to eq(['x ', 'b', 'after'])
+    end
+
     it "keeps the break in a table header cell" do
       expect(paragraphs('<table><tr><th>Name<br>(full)</th></tr></table>')).to eq([['Name', :br, '(full)']])
     end

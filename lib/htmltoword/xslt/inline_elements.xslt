@@ -36,5 +36,11 @@
       <xsl:apply-templates select="@*|node()[1]"/>
     </xsl:copy>
     <xsl:apply-templates select="following-sibling::node()[1][self::a|self::b|self::i|self::s|self::span|self::sub|self::sup|self::u|self::text()]"/>
+    <!-- In a div, li or td the template that wraps the inline elements goes on after them. Elsewhere, as in a p,
+         heading or th, nothing does: go on to the next sibling, such as a br or img, so it and what follows it
+         aren't lost -->
+    <xsl:if test="not(parent::div|parent::li|parent::td)">
+      <xsl:apply-templates select="following-sibling::node()[1][not(self::a|self::b|self::i|self::s|self::span|self::sub|self::sup|self::u|self::text())]"/>
+    </xsl:if>
   </xsl:template>
 </xsl:stylesheet>
