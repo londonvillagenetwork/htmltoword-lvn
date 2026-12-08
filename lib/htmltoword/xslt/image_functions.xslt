@@ -148,27 +148,23 @@
     <xsl:value-of select="round($inches * $emus.per.inch)"/>
   </xsl:template>
 
-  <!-- template as function used to get the width or height of an image in points. -->
+  <!--
+    Template as function used to get the width or height an image gives, as written: its data-width or
+    data-height, else the one in its style. Empty when it gives neither.
+  -->
   <xsl:template name="image-dimension">
     <xsl:param name="style" />
     <xsl:param name="data-value" />
     <xsl:param name="type" />
 
-    <xsl:variable name="size">
-      <xsl:choose>
-        <xsl:when test="string-length($data-value) > 0">
-          <xsl:value-of select="$data-value" />
-        </xsl:when>
-        <xsl:when test="contains($style, concat($type,':'))">
-          <xsl:value-of select="translate(str:tokenize(substring-after($style, concat($type,':')), ';')[1],'&#x20;&#x9;&#xD;&#xA;','')" />
-        </xsl:when>
-        <xsl:otherwise>1</xsl:otherwise>
-      </xsl:choose>
-    </xsl:variable>
-    <xsl:call-template name="length-in-emus">
-      <xsl:with-param name="length" select="$size"/>
-      <xsl:with-param name="property" select="$type"/>
-    </xsl:call-template>
+    <xsl:choose>
+      <xsl:when test="string-length($data-value) > 0">
+        <xsl:value-of select="$data-value" />
+      </xsl:when>
+      <xsl:when test="contains($style, concat($type,':'))">
+        <xsl:value-of select="translate(str:tokenize(substring-after($style, concat($type,':')), ';')[1],'&#x20;&#x9;&#xD;&#xA;','')" />
+      </xsl:when>
+    </xsl:choose>
   </xsl:template>
 
   <!--

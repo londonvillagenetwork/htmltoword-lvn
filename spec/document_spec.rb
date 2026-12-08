@@ -82,6 +82,34 @@ describe Htmltoword::Document do
       expect(URI).not_to have_received(:open)
     end
 
+    describe "with only a width or a height" do
+      # A PNG header for an image of 200 by 100 pixels
+      let(:png) { "\x89PNG\r\n\x1a\n".b + [13].pack('N') + 'IHDR' + [200, 100].pack('N2') + "\x08\x02\x00\x00\x00".b }
+
+      def extents(result)
+        Nokogiri::XML(result[:document]).remove_namespaces!.xpath('//inline/extent').map { |node| [node['cx'], node['cy']] }
+      end
+
+      it "keeps the image's proportions, in the unit given" do
+        result = generate(%(<p><img src="#{png_data_uri}" style="width:100px"><img src="#{png_data_uri}" data-height="3cm"></p>))
+        # 100px by 50px, and 6cm by 3cm
+        expect(extents(result)).to eq [%w[952500 476250], %w[2160000 1080000]]
+      end
+
+      it "downloads a remote image once to read its size" do
+        allow(URI).to receive(:open).and_yield(StringIO.new(png))
+        result = generate(%(<p><img src="https://example.com/a.png" style="height:25px"></p>))
+        expect(extents(result)).to eq [%w[476250 238125]]
+        expect(result[:media]).to eq('media/image1.png' => png)
+        expect(URI).to have_received(:open).once
+      end
+
+      it "makes the image square when its size can't be read" do
+        result = generate(%(<p><img src="https://example.com/a.png" style="width:10px"></p>))
+        expect(extents(result)).to eq [%w[95250 95250]]
+      end
+    end
+
     it "drops local file images" do
       result = generate(%(<p><img src="/etc/passwd" style="width:2px;height:1px"><img src="file:///etc/passwd" style="width:2px;height:1px"></p>))
       expect(result[:image_targets]).to be_empty

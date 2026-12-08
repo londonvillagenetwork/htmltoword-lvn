@@ -418,5 +418,15 @@ describe "XSLT to include images" do
       expect(extents('width:0.92cm;height:5mm')).to eq([%w[331200 180000]] * 2)
       expect(extents('width:1in;height:12pt')).to eq([%w[914400 152400]] * 2)
     end
+
+    # Htmltoword::Document gives it the other one from the image's proportions when it can read the image
+    it "makes an image square when it gives only its width or its height" do
+      expect(extents('width:96px')).to eq([%w[914400 914400]] * 2)
+      expect(extents('height:1in')).to eq([%w[914400 914400]] * 2)
+    end
+
+    it "names the value and the image when a unit is not recognized" do
+      expect { extents('width:100;height:10px') }.to raise_error(RuntimeError, /Unrecognized unit of measure: '' in width '100'.*\n  element: <img src="https:\/\/placehold.it\/250x100.png" style="width:100;height:10px">/m)
+    end
   end
 end

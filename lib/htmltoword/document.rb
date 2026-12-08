@@ -1,3 +1,4 @@
+require_relative 'helpers/image_size_helper'
 require_relative 'helpers/watermark_helper'
 require_relative 'helpers/page_number_helper'
 require_relative 'helpers/table_layout_helper'
@@ -9,6 +10,7 @@ module Htmltoword
     include Htmltoword::Helpers::PageNumberHelper
     include Htmltoword::Helpers::TableLayoutHelper
     include Htmltoword::Helpers::LanguageHelper
+    include Htmltoword::Helpers::ImageSizeHelper
     DEFAULT_PAGE_WIDTH_TWIPS = 12_240 # Letter
     DEFAULT_MARGIN_TWIPS = 1_440
     # 1 cm = 567 twips (Word's unit of measurement)
@@ -498,10 +500,17 @@ module Htmltoword
           # images.xslt names the picture after data-filename or the last part of the src
           image['data-filename'] = filename if image['data-filename'].to_s.strip.empty?
           @image_files << { filename: filename, data: data_image[:data], ext: ext }
+          complete_image_size(image, data_image[:data])
         elsif image['data-external'] != 'true'
           ext = image_extension(image['data-filename'], src)
           filename = "#{prefix}#{i + 1}.#{ext}"
-          @image_files << { filename: filename, url: src, ext: ext }
+          image_file = { filename: filename, url: src, ext: ext }
+          if missing_image_dimension(image)
+            # Downloaded now to read its size, and kept so #generate doesn't download it again
+            image_file[:data] = download_image(src)
+            complete_image_size(image, image_file[:data])
+          end
+          @image_files << image_file
         else
           next
         end
@@ -512,6 +521,47 @@ module Htmltoword
     # Mirrors the size check in images.xslt
     def sized_image?(image)
       image.key?('data-width') || image.key?('data-height') || image['style'].to_s.match?(/width|height/)
+    end
+
+    # The width or height an image gives (data-width or data-height, else the style), as images.xslt reads it
+    def image_dimension(image, property)
+      data_value = image["data-#{property}"].to_s.strip
+      return data_value unless data_value.empty?
+
+      image['style'].to_s[/(?:\A|;)\s*#{property}\s*:\s*([^;]*)/i, 1].to_s.strip
+    end
+
+    # :width or :height when the image gives only the other one
+    def missing_image_dimension(image)
+      width = image_dimension(image, 'width')
+      height = image_dimension(image, 'height')
+      return nil if width.empty? == height.empty?
+
+      width.empty? ? :width : :height
+    end
+
+    # Sets data-width or data-height when the image gives only the other one, from the image's own
+    # proportions and in the same unit. Left alone when they can't be read: images.xslt then makes it square.
+    def complete_image_size(image, data)
+      missing = missing_image_dimension(image)
+      return unless missing
+
+      pixel_width, pixel_height = image_pixel_size(data)
+      return unless pixel_width
+
+      given = image_dimension(image, missing == :width ? 'height' : 'width')
+      match = given.match(/\A(\d*\.?\d+)([a-z]+)\z/i)
+      return unless match
+
+      ratio = missing == :width ? pixel_width.fdiv(pixel_height) : pixel_height.fdiv(pixel_width)
+      value = format('%.4f', match[1].to_f * ratio).sub(/\.?0+\z/, '')
+      image["data-#{missing}"] = "#{value}#{match[2]}"
+    end
+
+    def download_image(url)
+      URI.open(url, 'rb', &:read)
+    rescue StandardError
+      nil
     end
 
     # Lowercase extension of data-filename, or else of the last part of the url's path; png if there is none

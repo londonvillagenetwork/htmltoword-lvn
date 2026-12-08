@@ -233,18 +233,44 @@
     Note: All sizes must be in pixles or em
   -->
   <xsl:template name="image-dimension-attributes">
-    <xsl:attribute name="cx">
+    <xsl:variable name="width">
       <xsl:call-template name="image-dimension">
         <xsl:with-param name="style" select="@style" />
         <xsl:with-param name="data-value" select="@data-width" />
         <xsl:with-param name="type" select="'width'" />
       </xsl:call-template>
-    </xsl:attribute>
-    <xsl:attribute name="cy">
+    </xsl:variable>
+    <xsl:variable name="height">
       <xsl:call-template name="image-dimension">
         <xsl:with-param name="style" select="@style" />
         <xsl:with-param name="data-value" select="@data-height" />
         <xsl:with-param name="type" select="'height'" />
+      </xsl:call-template>
+    </xsl:variable>
+    <!--
+      Given only one of them, Htmltoword::Document sets the other from the image's proportions when it
+      can read the image; when it can't, the image is made square
+    -->
+    <xsl:attribute name="cx">
+      <xsl:call-template name="length-in-emus">
+        <xsl:with-param name="length">
+          <xsl:choose>
+            <xsl:when test="string-length($width) > 0"><xsl:value-of select="$width"/></xsl:when>
+            <xsl:otherwise><xsl:value-of select="$height"/></xsl:otherwise>
+          </xsl:choose>
+        </xsl:with-param>
+        <xsl:with-param name="property" select="'width'"/>
+      </xsl:call-template>
+    </xsl:attribute>
+    <xsl:attribute name="cy">
+      <xsl:call-template name="length-in-emus">
+        <xsl:with-param name="length">
+          <xsl:choose>
+            <xsl:when test="string-length($height) > 0"><xsl:value-of select="$height"/></xsl:when>
+            <xsl:otherwise><xsl:value-of select="$width"/></xsl:otherwise>
+          </xsl:choose>
+        </xsl:with-param>
+        <xsl:with-param name="property" select="'height'"/>
       </xsl:call-template>
     </xsl:attribute>
   </xsl:template>

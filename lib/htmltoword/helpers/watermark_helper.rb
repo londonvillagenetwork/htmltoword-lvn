@@ -1,16 +1,17 @@
 # frozen_string_literal: true
 
+require_relative 'image_size_helper'
+
 module Htmltoword
   module Helpers
     module WatermarkHelper
+      include ImageSizeHelper
+
       WATERMARK_MIME_EXTENSION = {
         'image/png' => 'png',
         'image/jpeg' => 'jpeg',
         'image/jpg' => 'jpeg'
       }.freeze
-
-      PNG_SIGNATURE = "\x89PNG\r\n\x1A\n".b.freeze
-      JPEG_SIGNATURE = "\xFF\xD8".b.freeze
 
       WATERMARK_EXTENT = {
         'cx' => '9000000',
@@ -215,58 +216,6 @@ module Htmltoword
             'cx' => content_area[:width_emu],
             'cy' => content_area[:height_emu]
           }
-        end
-
-        def parse_png_dimensions(data)
-          return nil unless data && data.bytesize >= 24
-
-          return nil unless data.start_with?(PNG_SIGNATURE)
-
-          header = data[8, 16]
-          chunk_length = header[0, 4].unpack1('N')
-          chunk_type = header[4, 4]
-          return nil unless chunk_type == 'IHDR' && chunk_length == 13
-
-          width, height = header[8, 8].unpack('N2')
-          [width, height]
-        rescue StandardError
-          nil
-        end
-
-        def parse_jpeg_dimensions(data)
-          return nil unless data && data.bytesize > 4
-
-          io = StringIO.new(data)
-          return nil unless io.read(2) == JPEG_SIGNATURE
-
-          loop do
-            marker = io.read(2)
-            return nil unless marker && marker.bytesize == 2
-
-            while marker.getbyte(0) != 0xFF
-              marker = marker[1] + io.read(1)
-              return nil unless marker
-            end
-
-            marker_byte = marker.getbyte(1)
-
-            if marker_byte >= 0xC0 && marker_byte <= 0xC3
-              length = io.read(2).unpack1('n')
-              precision = io.read(1)
-              height = io.read(2).unpack1('n')
-              width = io.read(2).unpack1('n')
-              return [width, height]
-            elsif marker_byte == 0xD9 || marker_byte == 0xDA
-              break
-            else
-              length = io.read(2).unpack1('n')
-              io.seek(length - 2, IO::SEEK_CUR)
-            end
-          end
-
-          nil
-        rescue StandardError
-          nil
         end
     end
   end
