@@ -268,6 +268,22 @@ A header or footer that ends with a table gets an empty paragraph after it, as W
 **Limitations:**
 - lists in a header or footer take their numbering from the body's lists
 
+### Language
+
+`language:` sets the language Word checks spelling and grammar with. It takes a language tag and is English (UK),
+`'en-GB'`, by default:
+
+```ruby
+Htmltoword::Document.create(my_html)                      # en-GB
+Htmltoword::Document.create(my_html, language: 'fr-FR')
+Htmltoword::Document.create(my_html, language: :en_us)    # en-US
+Htmltoword::Document.create(my_html, language: nil)       # the template's own language
+```
+
+It is set as the default for all text, on any of the template's styles that set their own language, as the language
+of the theme fonts, and in the document's properties. Only the language of Latin text changes; the template's
+languages for East Asian and right-to-left text are kept. With Rails, pass it to `render docx:` or `respond_with`.
+
 ## Contributing / Extending
 
 Word docx files are essentially just a zipped collection of xml files and resources.

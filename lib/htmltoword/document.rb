@@ -1,12 +1,14 @@
 require_relative 'helpers/watermark_helper'
 require_relative 'helpers/page_number_helper'
 require_relative 'helpers/table_layout_helper'
+require_relative 'helpers/language_helper'
 
 module Htmltoword
   class Document
     include XSLTHelper
     include Htmltoword::Helpers::PageNumberHelper
     include Htmltoword::Helpers::TableLayoutHelper
+    include Htmltoword::Helpers::LanguageHelper
     DEFAULT_PAGE_WIDTH_TWIPS = 12_240 # Letter
     DEFAULT_MARGIN_TWIPS = 1_440
     # 1 cm = 567 twips (Word's unit of measurement)
@@ -31,10 +33,12 @@ module Htmltoword
       # header and footer: HTML for the header and footer of every page.
       # page_numbers: true, or a hash with :position (:bottom, the default, or :top) and :format, the name of
       # a design in Word's Page Number gallery ('Accent Bar 1', the default; see PAGE_NUMBER_FORMATS).
+      # language: the language tag Word checks spelling with, 'en-GB' by default; nil keeps the template's.
       def create(content, template_name = nil, extras = false, margins: nil, watermark: nil,
-                 header: nil, footer: nil, page_numbers: nil)
+                 header: nil, footer: nil, page_numbers: nil, language: Helpers::LanguageHelper::DEFAULT_LANGUAGE)
         template_name += extension if template_name && !template_name.end_with?(extension)
         document = new(template_file(template_name))
+        document.language = language
         # Tables sized against the page or its margins need them before the HTML is converted
         document.page_margins = margins
         document.replace_files(content, extras)
@@ -46,10 +50,11 @@ module Htmltoword
       end
 
       def create_and_save(content, file_path, template_name = nil, extras = false, margins: nil, watermark: nil,
-                          header: nil, footer: nil, page_numbers: nil)
+                          header: nil, footer: nil, page_numbers: nil, language: Helpers::LanguageHelper::DEFAULT_LANGUAGE)
         File.open(file_path, 'wb') do |out|
           out << create(content, template_name, extras, margins: margins, watermark: watermark,
-                                                       header: header, footer: footer, page_numbers: page_numbers)
+                                                       header: header, footer: footer, page_numbers: page_numbers,
+                                                       language: language)
         end
       end
 
@@ -342,6 +347,11 @@ module Htmltoword
     # The margins option of .create, in cm by side
     attr_writer :page_margins
 
+    # A language tag such as 'en-GB'; nil keeps the template's language
+    def language=(value)
+      @language = language_tag(value)
+    end
+
     def initialize(template_path)
       @replaceable_files = {}
       @template_path = template_path
@@ -372,6 +382,8 @@ module Htmltoword
               out.write(relations_xml)
             elsif @replaceable_files[entry.name]
               out.write(@replaceable_files[entry.name])
+            elsif language_part?(entry.name)
+              out.write(apply_language(entry.name, template_zip.read(entry.name)))
             elsif entry.name == Document.content_types_xml_file
               raw_file = entry.get_input_stream.read
               content_types = @image_files.empty? ? raw_file : inject_image_content_types(raw_file)

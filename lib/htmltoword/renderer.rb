@@ -10,7 +10,7 @@ module Htmltoword
       @word_template = options[:word_template].presence
       @disposition = options.fetch(:disposition, 'attachment')
       @use_extras = options.fetch(:extras, false)
-      @header_footer = options.slice(:header, :footer, :page_numbers)
+      @header_footer = options.slice(:header, :footer, :page_numbers, :language)
       @file_name = file_name(filename, options)
       @context = context
       define_template(filename, options)
