@@ -87,10 +87,11 @@
     </xsl:choose>
   </xsl:template>
 
-  <!-- Rows without text are left out, unless something in them shows: a height, a fill, borders or an image -->
+  <!-- Rows without text are left out, unless something in them shows: a height, a fill, borders or an image.
+       A row with merged cells is kept, so that the merge isn't broken. -->
   <xsl:template match="tr">
     <xsl:if test="string-length(.) > 0 or @data-height-twips or descendant::img
-                  or *[self::td or self::th][contains(@class, 'ms-fill-') or contains(@class, 'ms-border-')]">
+                  or *[self::td or self::th][contains(@class, 'ms-fill-') or contains(@class, 'ms-border-') or @data-v-merge]">
       <w:tr>
         <xsl:if test="@data-height-twips">
           <w:trPr>
@@ -108,6 +109,12 @@
       <xsl:choose>
         <xsl:when test="../@data-height-twips and count(*|text()) = 0">
           <xsl:call-template name="compact-paragraph"/>
+        </xsl:when>
+        <xsl:when test="@data-v-merge = 'continue'">
+          <!-- Continues the merged cell above: TableLayoutHelper made it, without content -->
+          <w:p>
+            <xsl:call-template name="font-size-paragraph-properties"/>
+          </w:p>
         </xsl:when>
         <xsl:otherwise>
           <w:p>
@@ -131,6 +138,12 @@
       <xsl:choose>
         <xsl:when test="../@data-height-twips and count(*|text()) = 0">
           <xsl:call-template name="compact-paragraph"/>
+        </xsl:when>
+        <xsl:when test="@data-v-merge = 'continue'">
+          <!-- Continues the merged cell above: TableLayoutHelper made it, without content -->
+          <w:p>
+            <xsl:call-template name="font-size-paragraph-properties"/>
+          </w:p>
         </xsl:when>
         <xsl:otherwise>
           <xsl:call-template name="block">
@@ -215,7 +228,8 @@
     </w:tblBorders>
   </xsl:template>
 
-  <!-- Children in the order CT_TcPr requires: tcW, gridSpan, tcBorders, shd -->
+  <!-- Children in the order CT_TcPr requires: tcW, gridSpan, vMerge, tcBorders, shd, vAlign. TableLayoutHelper
+       adds data-v-merge (rowspans) and data-v-align. -->
   <xsl:template name="table-cell-properties">
     <w:tcPr>
       <xsl:if test="@data-cell-width">
@@ -224,6 +238,14 @@
       <xsl:if test="@colspan &gt; 1">
         <w:gridSpan w:val="{@colspan}"/>
       </xsl:if>
+      <xsl:choose>
+        <xsl:when test="@data-v-merge = 'restart'">
+          <w:vMerge w:val="restart"/>
+        </xsl:when>
+        <xsl:when test="@data-v-merge = 'continue'">
+          <w:vMerge/>
+        </xsl:when>
+      </xsl:choose>
       <xsl:if test="contains(@class, 'ms-border-')">
         <w:tcBorders>
           <xsl:for-each select="str:tokenize(@class, ' ')">
@@ -236,6 +258,9 @@
       <xsl:if test="contains(@class, 'ms-fill-')">
         <xsl:variable name="cell-bg" select="str:tokenize(substring-after(@class, 'ms-fill-'), ' ')[1]"/>
         <w:shd w:val="clear" w:color="auto" w:fill="{$cell-bg}" />
+      </xsl:if>
+      <xsl:if test="@data-v-align = 'top' or @data-v-align = 'center' or @data-v-align = 'bottom'">
+        <w:vAlign w:val="{@data-v-align}"/>
       </xsl:if>
     </w:tcPr>
   </xsl:template>

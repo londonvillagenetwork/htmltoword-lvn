@@ -237,11 +237,31 @@ take these attributes. Lengths may be given in `cm`, `mm`, `in`, `pt` or `px` (9
 | `data-width` | `td`, `th` | Column width, as a length or a % of the table's width. Read from the first row; a cell spanning columns shares its width between them, and columns without a width share what is left. The table then gets a fixed layout. |
 | `data-height` | `tr` | Exact row height. Word clips content taller than this; an empty cell's paragraph is made as small as it can be so it fits. |
 | `data-position` | `table` | `page-top` or `page-bottom`: a floating table placed against the page's edges, ignoring the margins and the header and footer distances, as wide as the page (read from the template) and without cell margins. It doesn't move the paragraphs around it. |
+| `rowspan` | `td`, `th` | Merges the cell down the rows it spans, as Word's Merge Cells does. Cells are placed in the rows below as browsers place them, `colspan` included, and the merged cell keeps its width, borders, fill and vertical alignment. A rowspan running past the end of the table, or of its `thead`, `tbody` or `tfoot`, is ignored. |
+| `style="vertical-align: …"` or `valign` | `td`, `th`, `tr` | Vertical alignment in the cell: `top`, `middle` or `bottom`. On a `tr` it applies to the row's cells; a cell's own takes precedence, and the style over `valign`. |
 
 A `%` width is a share of the page's width for a table placed against the page, of the text between the margins for
 other tables (the `margins:` option included), and of the cell for a table in a table.
 
-Rows without text are left out, unless they have a height, a cell with a fill or borders, or an image.
+Rows without text are left out, unless they have a height, a cell with a fill or borders, an image, or a cell merged
+with a row above or below.
+
+For example, a category and its share merged down the rows of its members, centred vertically:
+
+```html
+<table>
+  <tr style="vertical-align:middle">
+    <td class="right" rowspan="2">Black, Black British, Caribbean or African</td>
+    <td class="center" rowspan="2">36</td>
+    <td class="left">African</td>
+    <td class="right">23</td>
+  </tr>
+  <tr style="vertical-align:middle">
+    <td class="left">Caribbean</td>
+    <td class="right">14</td>
+  </tr>
+</table>
+```
 
 For example, a two-colour bar across the top of every page, above a centred logo:
 
