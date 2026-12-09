@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
+require_relative 'image_size_helper'
+
 module Htmltoword
   module Helpers
     module WatermarkHelper
+      include ImageSizeHelper
+
       WATERMARK_MIME_EXTENSION = {
         'image/png' => 'png',
         'image/jpeg' => 'jpeg',
@@ -39,12 +43,16 @@ module Htmltoword
         return nil if watermark_data.to_s.strip.empty?
 
         metadata, base64_content = watermark_data.split(',', 2)
-        base64_content ||= metadata
-        mime = metadata[%r{image/[^;]+}] if metadata&.match?(%r{image/[^;]+})
-        extension = WATERMARK_MIME_EXTENSION[mime]
-        return nil unless extension
+        if base64_content.nil?
+          # Plain base64 without a data URI prefix
+          base64_content = metadata
+          metadata = nil
+        end
 
         data = Base64.decode64(base64_content)
+        mime = metadata ? metadata[%r{image/[^;]+}] : detect_image_mime(data)
+        extension = WATERMARK_MIME_EXTENSION[mime]
+        return nil unless extension
 
         dimensions = detect_image_dimensions(data, extension)
 
@@ -58,7 +66,7 @@ module Htmltoword
         nil
       end
 
-      def build_watermark_header_xml(image_rel_id: 'rId1', extent: WATERMARK_EXTENT)
+      def build_watermark_header_xml(image_rel_id: 'rId1', extent: WATERMARK_EXTENT, drawing_id: 1)
         Nokogiri::XML::Builder.new do |xml|
           xml['w'].hdr(WATERMARK_NAMESPACES) do
             xml['w'].p do
@@ -71,7 +79,7 @@ module Htmltoword
                     xml['wp'].extent(extent)
                     xml['wp'].effectExtent('l' => 0, 't' => 0, 'r' => 0, 'b' => 0)
                     xml['wp'].wrapNone
-                    xml['wp'].docPr('id' => '1', 'name' => 'Watermark')
+                    xml['wp'].docPr('id' => drawing_id.to_s, 'name' => 'Watermark')
                     xml['wp'].cNvGraphicFramePr { xml['a'].graphicFrameLocks('noChangeAspect' => '1') }
                     xml['a'].graphic do
                       xml['a'].graphicData('uri' => 'http://schemas.openxmlformats.org/drawingml/2006/picture') do
@@ -113,6 +121,14 @@ module Htmltoword
       end
 
       private
+
+        def detect_image_mime(data)
+          if data.start_with?(PNG_SIGNATURE)
+            'image/png'
+          elsif data.start_with?(JPEG_SIGNATURE)
+            'image/jpeg'
+          end
+        end
 
         def detect_image_dimensions(data, extension)
           case extension
@@ -200,59 +216,6 @@ module Htmltoword
             'cx' => content_area[:width_emu],
             'cy' => content_area[:height_emu]
           }
-        end
-
-        def parse_png_dimensions(data)
-          return nil unless data && data.bytesize >= 24
-
-          signature = data[0, 8]
-          return nil unless signature == "\x89PNG\r\n\x1A\n"
-
-          header = data[8, 16]
-          chunk_length = header[0, 4].unpack1('N')
-          chunk_type = header[4, 4]
-          return nil unless chunk_type == 'IHDR' && chunk_length == 13
-
-          width, height = header[8, 8].unpack('N2')
-          [width, height]
-        rescue StandardError
-          nil
-        end
-
-        def parse_jpeg_dimensions(data)
-          return nil unless data && data.bytesize > 4
-
-          io = StringIO.new(data)
-          return nil unless io.read(2) == "\xFF\xD8"
-
-          loop do
-            marker = io.read(2)
-            return nil unless marker && marker.bytesize == 2
-
-            while marker.getbyte(0) != 0xFF
-              marker = marker[1] + io.read(1)
-              return nil unless marker
-            end
-
-            marker_byte = marker.getbyte(1)
-
-            if marker_byte >= 0xC0 && marker_byte <= 0xC3
-              length = io.read(2).unpack1('n')
-              precision = io.read(1)
-              height = io.read(2).unpack1('n')
-              width = io.read(2).unpack1('n')
-              return [width, height]
-            elsif marker_byte == 0xD9 || marker_byte == 0xDA
-              break
-            else
-              length = io.read(2).unpack1('n')
-              io.seek(length - 2, IO::SEEK_CUR)
-            end
-          end
-
-          nil
-        rescue StandardError
-          nil
         end
     end
   end

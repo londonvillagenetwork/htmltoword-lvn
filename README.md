@@ -147,6 +147,26 @@ You can add highlighting to text by wrapping it in a span with class h and addin
 <span class="h" data-style="green">This text will have a green highlight</span>
 ```
 
+### Font sizes
+
+A css `font-size` in `pt` or `px` (96 per inch, as for images), or `data-size` in points, sets the size of the text in
+an element and everything in it: `p`, `div`, `span`, `li`, `td`, `th`, headings and so on. `data-size` takes
+precedence over the style. A size on an inner element overrides an outer one:
+
+```html
+<p style="font-size:10pt">Small text<br>after a break, <b>bold</b> or <a href="https://example.com">linked</a></p>
+<div data-size="9">
+  <p>9pt</p>
+  <p>9pt and <span style="font-size:12px">9pt as well</span></p>
+</div>
+<ul style="font-size:14px"><li>10.5pt</li></ul>
+```
+
+Word sizes text in half-points, so a size is rounded to the nearest half-point (`13px`, 9.75pt, becomes 10pt). The
+paragraph mark gets the size too, so the end of a paragraph doesn't keep the template's larger line height. Other
+units, such as `em`, `%` or `small`, are ignored and the text keeps the template's size. The same applies in headers
+and footers.
+
 ### Page breaks
 
 To create page breaks simply add a div with class -page-break ie:
@@ -155,20 +175,154 @@ To create page breaks simply add a div with class -page-break ie:
 <div class="-page-break"></div>
 ````
 
+### Line breaks
+
+A `<br>` in a paragraph, heading (`h1`–`h6`) or table header cell, including inside inline elements such as `span`,
+`b` or `a`, is a line break within the same paragraph, as Shift+Enter makes in Word. The paragraph keeps its style, so
+a heading stays one heading over two lines:
+
+```html
+<h3>Impact report<br>2026</h3>
+<p>Line one<br>Line two</p>
+```
+
+A `<br>` directly in a `div`, `li` or `td` starts a new paragraph instead.
+
 ### Images
-Support for images is very basic and is only possible for external images(i.e accessed via URL). If the image doesn't 
-have correctly defined it's width and height it won't be included in the document
+Support for images is very basic. Images can be accessed via URL (`http://` or `https://`) or given inline as PNG or
+JPEG base64 data URIs. Local file paths are never read. If the image doesn't have correctly defined it's width and
+height it won't be included in the document (nor downloaded).
+
+URL images are downloaded and stored within the document, unless `data-external="true"` is set, in which case the
+document links to the URL instead.
+
+How text wraps around an image is set with `data-wrap`:
+
+| `data-wrap`        | Word's wrap setting                                         |
+|--------------------|-------------------------------------------------------------|
+| `inline` (default) | In line with text                                           |
+| `square`           | Square: text wraps around the image's bounding box          |
+| `tight`            | Tight: text wraps closely around the image                  |
+| `through`          | Through: like tight, text can fill open areas of the image  |
+| `top-and-bottom`   | Top and bottom: text only above and below the image         |
+| `behind`           | Behind text                                                 |
+| `in-front`         | In front of text                                            |
+
+Sizes may be given in `px` (96 per inch, as in browsers), `cm`, `mm`, `in`, `pt` or `em`.
+
+A wrapped image sits at the top of its paragraph, placed in the column by `data-align` (`left` (default), `center`
+or `right`). A css `float: left` or `float: right` without `data-wrap` wraps square on that side.
 
 **Limitations:**
-- Images are external i.e. pictures accessed via URL, not stored within document
-- only sizing is customisable
+- only sizing, wrapping and horizontal alignment are customisable
 
 Examples:
 ```html
 <img src="http://placehold.it/250x100.png" style="width: 250px; height: 100px">
 <img src="http://placehold.it/250x100.png" data-width="250px" data-height="100px">
 <img src="http://placehold.it/250x100.png" data-height="150px" style="width:250px; height:100px">
+<img src="http://placehold.it/250x100.png" data-external="true" style="width: 250px; height: 100px">
+<img src="data:image/png;base64,iVBORw0KGgo..." style="width: 250px; height: 100px">
+<img src="http://placehold.it/250x100.png" data-wrap="tight" data-align="right" style="width: 250px; height: 100px">
+<img src="http://placehold.it/250x100.png" style="float: left; width: 250px; height: 100px">
 ```
+
+### Tables
+
+Besides the classes in [docs/styles.md](docs/styles.md) (`ms-fill-[color]`, `ms-border-...`, `table-bordered`), tables
+take these attributes. Lengths may be given in `cm`, `mm`, `in`, `pt` or `px` (96 per inch).
+
+| Attribute | On | Effect |
+|---|---|---|
+| `data-width` | `td`, `th` | Column width, as a length or a % of the table's width. Read from the first row; a cell spanning columns shares its width between them, and columns without a width share what is left. The table then gets a fixed layout. |
+| `data-height` | `tr` | Exact row height. Word clips content taller than this; an empty cell's paragraph is made as small as it can be so it fits. |
+| `data-position` | `table` | `page-top` or `page-bottom`: a floating table placed against the page's edges, ignoring the margins and the header and footer distances, as wide as the page (read from the template) and without cell margins. It doesn't move the paragraphs around it. |
+| `rowspan` | `td`, `th` | Merges the cell down the rows it spans, as Word's Merge Cells does. Cells are placed in the rows below as browsers place them, `colspan` included, and the merged cell keeps its width, borders, fill and vertical alignment. A rowspan running past the end of the table, or of its `thead`, `tbody` or `tfoot`, is ignored. |
+| `style="vertical-align: …"` or `valign` | `td`, `th`, `tr` | Vertical alignment in the cell: `top`, `middle` or `bottom`. On a `tr` it applies to the row's cells; a cell's own takes precedence, and the style over `valign`. |
+
+A `%` width is a share of the page's width for a table placed against the page, of the text between the margins for
+other tables (the `margins:` option included), and of the cell for a table in a table.
+
+Rows without text are left out, unless they have a height, a cell with a fill or borders, an image, or a cell merged
+with a row above or below.
+
+For example, a category and its share merged down the rows of its members, centred vertically:
+
+```html
+<table>
+  <tr style="vertical-align:middle">
+    <td class="right" rowspan="2">Black, Black British, Caribbean or African</td>
+    <td class="center" rowspan="2">36</td>
+    <td class="left">African</td>
+    <td class="right">23</td>
+  </tr>
+  <tr style="vertical-align:middle">
+    <td class="left">Caribbean</td>
+    <td class="right">14</td>
+  </tr>
+</table>
+```
+
+For example, a two-colour bar across the top of every page, above a centred logo:
+
+```ruby
+header = <<~HTML
+  <table data-position="page-top">
+    <tr data-height="0.22cm">
+      <td class="ms-fill-F7CA0D" data-width="35.5%"></td>
+      <td class="ms-fill-15B6AF"></td>
+    </tr>
+  </table>
+  <p class="center"><img src="https://example.com/logo.png" style="width:7.95cm; height:0.92cm"></p>
+HTML
+Htmltoword::Document.create(my_html, header: header)
+```
+
+### Headers, footers and page numbers
+
+`header:` and `footer:` take HTML, converted like the body, which is shown on every page. `page_numbers:` adds a page
+number using one of the designs in Word's Page Number gallery:
+
+```ruby
+Htmltoword::Document.create(my_html,
+                            header: '<p>Quarterly report</p>',
+                            footer: '<p>Confidential</p>',
+                            page_numbers: true)
+
+Htmltoword::Document.create(my_html, page_numbers: { position: :top, format: 'Plain Number 2' })
+```
+
+| Option     | Values                                                                                | Default        |
+|------------|---------------------------------------------------------------------------------------|----------------|
+| `position` | `:bottom` (in the footer, after its content), `:top` (in the header, before its content) | `:bottom`      |
+| `format`   | `'Accent Bar 1'` (`1 \| Page`, left, with a thin bar), `'Plain Number 1'`, `'Plain Number 2'`, `'Plain Number 3'` (the number on the left, center or right), `'Bold Numbers 1'`, `'Bold Numbers 2'`, `'Bold Numbers 3'` (`Page X of Y` on the left, center or right) | `'Accent Bar 1'` |
+
+Formats may also be given as symbols, such as `:plain_number_2`. With Rails, pass the same options to `render docx:`
+or `respond_with`.
+
+The header and footer replace the template's default header and footer of the same kind; a template's first-page and
+even-page headers and footers are kept. A watermark is added to the generated header.
+
+A header or footer that ends with a table gets an empty paragraph after it, as Word requires.
+
+**Limitations:**
+- lists in a header or footer take their numbering from the body's lists
+
+### Language
+
+`language:` sets the language Word checks spelling and grammar with. It takes a language tag and is English (UK),
+`'en-GB'`, by default:
+
+```ruby
+Htmltoword::Document.create(my_html)                      # en-GB
+Htmltoword::Document.create(my_html, language: 'fr-FR')
+Htmltoword::Document.create(my_html, language: :en_us)    # en-US
+Htmltoword::Document.create(my_html, language: nil)       # the template's own language
+```
+
+It is set as the default for all text, on any of the template's styles that set their own language, as the language
+of the theme fonts, and in the document's properties. Only the language of Latin text changes; the template's
+languages for East Asian and right-to-left text are kept. With Rails, pass it to `render docx:` or `respond_with`.
 
 ## Contributing / Extending
 

@@ -83,14 +83,17 @@
 
 
 
-  <!-- Convert em and pixel sizes to inches. Inspired by from:
+  <!-- Convert em, px, cm, mm, in and pt sizes to EMUs. Inspired by from:
   http://docbook.sourceforge.net/release/xsl/1.76.1/doc/lib/length-in-points.html
   EMU info from:  https://startbigthinksmall.wordpress.com/2010/01/04/points-inches-and-emus-measuring-units-in-office-open-xml/
    -->
   <xsl:template name="length-in-emus">
     <xsl:param name="length" select="'0px'"/>
     <xsl:param name="em.size" select="6.02250006023"/>
-    <xsl:param name="pixels.per.inch" select="90"/>
+    <!-- As browsers and Word: a css pixel is 1/96 inch -->
+    <xsl:param name="pixels.per.inch" select="96"/>
+    <!-- Only used to describe the value in an error message, e.g. 'width' -->
+    <xsl:param name="property" select="''"/>
     <xsl:variable name="emus.per.inch" select="914400"/>
 
     <xsl:variable name="magnitude">
@@ -111,38 +114,99 @@
         <xsl:when test="$units = 'em'">
           <xsl:value-of select="$magnitude div $em.size"/>
         </xsl:when>
+        <xsl:when test="$units = 'cm'">
+          <xsl:value-of select="$magnitude div 2.54"/>
+        </xsl:when>
+        <xsl:when test="$units = 'mm'">
+          <xsl:value-of select="$magnitude div 25.4"/>
+        </xsl:when>
+        <xsl:when test="$units = 'in'">
+          <xsl:value-of select="$magnitude"/>
+        </xsl:when>
+        <xsl:when test="$units = 'pt'">
+          <xsl:value-of select="$magnitude div 72"/>
+        </xsl:when>
         <xsl:otherwise>
           <xsl:message>
-            <xsl:text>Unrecognized unit of measure: </xsl:text>
-            <xsl:value-of select="$units"></xsl:value-of>
-            <xsl:text>.</xsl:text>
+            <xsl:text>Unrecognized unit of measure: '</xsl:text>
+            <xsl:value-of select="$units"/>
+            <xsl:text>' in </xsl:text>
+            <xsl:if test="string-length($property) > 0">
+              <xsl:value-of select="$property"/>
+              <xsl:text> </xsl:text>
+            </xsl:if>
+            <xsl:text>'</xsl:text>
+            <xsl:value-of select="$length"/>
+            <xsl:text>' (expected px, em, cm, mm, in or pt)</xsl:text>
+            <xsl:call-template name="describe-context"/>
           </xsl:message>
         </xsl:otherwise>
       </xsl:choose>
     </xsl:variable>
 
-    <xsl:value-of select="$inches * $emus.per.inch"/>
+    <!-- EMUs are whole numbers (ST_PositiveCoordinate); a fraction makes Word reject the file -->
+    <xsl:value-of select="round($inches * $emus.per.inch)"/>
   </xsl:template>
 
-  <!-- template as function used to get the width or height of an image in points. -->
+  <!--
+    Template as function used to get the width or height an image gives, as written: its data-width or
+    data-height, else the one in its style. Empty when it gives neither.
+  -->
   <xsl:template name="image-dimension">
     <xsl:param name="style" />
     <xsl:param name="data-value" />
     <xsl:param name="type" />
 
-    <xsl:variable name="size">
-      <xsl:choose>
-        <xsl:when test="string-length($data-value) > 0">
-          <xsl:value-of select="$data-value" />
-        </xsl:when>
-        <xsl:when test="contains($style, concat($type,':'))">
-          <xsl:value-of select="translate(str:tokenize(substring-after($style, concat($type,':')), ';')[1],'&#x20;&#x9;&#xD;&#xA;','')" />
-        </xsl:when>
-        <xsl:otherwise>1</xsl:otherwise>
-      </xsl:choose>
+    <xsl:choose>
+      <xsl:when test="string-length($data-value) > 0">
+        <xsl:value-of select="$data-value" />
+      </xsl:when>
+      <xsl:when test="contains($style, concat($type,':'))">
+        <xsl:value-of select="translate(str:tokenize(substring-after($style, concat($type,':')), ';')[1],'&#x20;&#x9;&#xD;&#xA;','')" />
+      </xsl:when>
+    </xsl:choose>
+  </xsl:template>
+
+  <!--
+    Describes the context node for error messages: the element as a tag with its attributes
+    (long values shortened, e.g. data: urls) and a little of the text before and after it.
+  -->
+  <xsl:template name="describe-context">
+    <xsl:param name="node" select="."/>
+    <xsl:param name="max" select="60"/>
+    <xsl:for-each select="$node[self::*]">
+      <xsl:text>&#xA;  element: &lt;</xsl:text>
+      <xsl:value-of select="name()"/>
+      <xsl:for-each select="@*">
+        <xsl:text> </xsl:text>
+        <xsl:value-of select="name()"/>
+        <xsl:text>="</xsl:text>
+        <xsl:value-of select="substring(., 1, $max)"/>
+        <xsl:if test="string-length(.) > $max">...</xsl:if>
+        <xsl:text>"</xsl:text>
+      </xsl:for-each>
+      <xsl:text>&gt;</xsl:text>
+    </xsl:for-each>
+    <xsl:variable name="before">
+      <xsl:for-each select="$node/preceding::text()[position() &lt;= 10]">
+        <xsl:value-of select="."/>
+        <xsl:text> </xsl:text>
+      </xsl:for-each>
     </xsl:variable>
-    <xsl:call-template name="length-in-emus">
-      <xsl:with-param name="length" select="$size"/>
-    </xsl:call-template>
+    <xsl:variable name="after">
+      <xsl:for-each select="$node/following::text()[position() &lt;= 10]">
+        <xsl:value-of select="."/>
+        <xsl:text> </xsl:text>
+      </xsl:for-each>
+    </xsl:variable>
+    <xsl:variable name="before-text" select="normalize-space($before)"/>
+    <xsl:variable name="after-text" select="normalize-space($after)"/>
+    <xsl:text>&#xA;  near: "</xsl:text>
+    <xsl:if test="string-length($before-text) > $max">...</xsl:if>
+    <xsl:value-of select="substring($before-text, string-length($before-text) - $max + 1)"/>
+    <xsl:text> [HERE] </xsl:text>
+    <xsl:value-of select="substring($after-text, 1, $max)"/>
+    <xsl:if test="string-length($after-text) > $max">...</xsl:if>
+    <xsl:text>"</xsl:text>
   </xsl:template>
 </xsl:stylesheet>

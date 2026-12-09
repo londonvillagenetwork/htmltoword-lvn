@@ -24,9 +24,10 @@ describe "XSLT to include images" do
 
     expected_wordml = <<-EOL
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="2540000" cy="1016000"/>
+        <wp:extent cx="2381250" cy="952500"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="1" name="Picture 1"/>
         <wp:cNvGraphicFramePr>
@@ -54,7 +55,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="2540000" cy="1016000"/>
+                  <a:ext cx="2381250" cy="952500"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -65,11 +66,13 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="2540000" cy="1016000"/>
+        <wp:extent cx="2381250" cy="952500"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="2" name="Picture 2"/>
         <wp:cNvGraphicFramePr>
@@ -97,7 +100,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="2540000" cy="1016000"/>
+                  <a:ext cx="2381250" cy="952500"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -108,11 +111,13 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="1524000" cy="1016000"/>
+        <wp:extent cx="1428750" cy="952500"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="3" name="Picture 3"/>
         <wp:cNvGraphicFramePr>
@@ -140,7 +145,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="1524000" cy="1016000"/>
+                  <a:ext cx="1428750" cy="952500"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -151,11 +156,13 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="2540000" cy="1524000"/>
+        <wp:extent cx="2381250" cy="1428750"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="4" name="Picture 4"/>
         <wp:cNvGraphicFramePr>
@@ -183,7 +190,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="2540000" cy="1524000"/>
+                  <a:ext cx="2381250" cy="1428750"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -194,11 +201,13 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="1524000" cy="1524000"/>
+        <wp:extent cx="1428750" cy="1428750"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="5" name="Picture 5"/>
         <wp:cNvGraphicFramePr>
@@ -226,7 +235,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="1524000" cy="1524000"/>
+                  <a:ext cx="1428750" cy="1428750"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -237,11 +246,13 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p>
+    <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="1524000" cy="1524000"/>
+        <wp:extent cx="1428750" cy="1428750"/>
         <wp:effectExtent l="0" t="0" r="0" b="0"/>
         <wp:docPr id="6" name="Picture 6"/>
         <wp:cNvGraphicFramePr>
@@ -269,7 +280,7 @@ describe "XSLT to include images" do
               <pic:spPr>
                 <a:xfrm>
                   <a:off x="0" y="0"/>
-                  <a:ext cx="1524000" cy="1524000"/>
+                  <a:ext cx="1428750" cy="1428750"/>
                 </a:xfrm>
                 <a:prstGeom prst="rect">
                   <a:avLst/>
@@ -280,6 +291,7 @@ describe "XSLT to include images" do
         </a:graphic>
       </wp:inline>
     </w:drawing>
+    </w:r>
     </w:p>
     <w:p/>
     <w:p/>
@@ -320,5 +332,101 @@ describe "XSLT to include images" do
   </Relationships>
     EOL
     compare_relations_xml(html, expected_relations_xml)
+  end
+
+  describe "wrapping" do
+    def drawing(img_attributes)
+      html = %(<html><body><p><img src="https://placehold.it/250x100.png" #{img_attributes}>Text</p></body></html>)
+      source = Nokogiri::HTML(html)
+      wordml = Htmltoword::Document.new(template_file(nil)).transform_doc_xml(source)
+      Nokogiri::XML(wordml).remove_namespaces!.at_xpath('//r/drawing')
+    end
+
+    let(:size) { 'style="width:250px;height:100px"' }
+
+    it "keeps images inline by default and for unknown values" do
+      expect(drawing(size).at_xpath('inline')).not_to be_nil
+      expect(drawing(%(data-wrap="bogus" #{size})).at_xpath('inline')).not_to be_nil
+    end
+
+    {
+      'square' => 'wrapSquare',
+      'tight' => 'wrapTight',
+      'through' => 'wrapThrough',
+      'top-and-bottom' => 'wrapTopAndBottom',
+      'behind' => 'wrapNone',
+      'in-front' => 'wrapNone'
+    }.each do |wrap, element|
+      it "anchors the image with #{element} for data-wrap=\"#{wrap}\"" do
+        anchor = drawing(%(data-wrap="#{wrap}" #{size})).at_xpath('anchor')
+        expect(anchor).not_to be_nil
+        expect(anchor.at_xpath(element)).not_to be_nil
+        expect(anchor['behindDoc']).to eq(wrap == 'behind' ? '1' : '0')
+        # Children must follow the schema's order
+        expect(anchor.element_children.map(&:name)).to eq(
+          %W[simplePos positionH positionV extent effectExtent #{element} docPr cNvGraphicFramePr graphic]
+        )
+      end
+    end
+
+    it "gives tight and through wrapping the required wrap polygon" do
+      expect(drawing(%(data-wrap="tight" #{size})).at_xpath('anchor/wrapTight/wrapPolygon/start')).not_to be_nil
+      expect(drawing(%(data-wrap="through" #{size})).at_xpath('anchor/wrapThrough/wrapPolygon/start')).not_to be_nil
+    end
+
+    it "aligns the image with data-align" do
+      anchor = drawing(%(data-wrap="square" data-align="Center" #{size})).at_xpath('anchor')
+      expect(anchor.at_xpath('positionH/align').text).to eq 'center'
+      expect(anchor.at_xpath('positionH')['relativeFrom']).to eq 'column'
+    end
+
+    it "wraps square on the float's side for a css float" do
+      anchor = drawing('style="float: Right; width:250px; height:100px"').at_xpath('anchor')
+      expect(anchor.at_xpath('wrapSquare')).not_to be_nil
+      expect(anchor.at_xpath('positionH/align').text).to eq 'right'
+
+      anchor = drawing('style="float:left;width:250px;height:100px"').at_xpath('anchor')
+      expect(anchor.at_xpath('positionH/align').text).to eq 'left'
+    end
+
+    it "lets data-wrap override a css float" do
+      anchor = drawing('data-wrap="behind" style="float:right;width:250px;height:100px"').at_xpath('anchor')
+      expect(anchor.at_xpath('wrapNone')).not_to be_nil
+      expect(anchor.at_xpath('positionH/align').text).to eq 'right'
+      expect(drawing('data-wrap="inline" style="float:right;width:250px;height:100px"').at_xpath('inline')).not_to be_nil
+    end
+  end
+
+  describe "sizes" do
+    def extents(style)
+      html = %(<html><body><p><img src="https://placehold.it/250x100.png" style="#{style}"></p></body></html>)
+      wordml = Htmltoword::Document.new(template_file(nil)).transform_doc_xml(Nokogiri::HTML(html))
+      Nokogiri::XML(wordml).remove_namespaces!.xpath('//extent | //xfrm/ext').map { |node| [node['cx'], node['cy']] }
+    end
+
+    # Word rejects a drawing whose size isn't a whole number of EMUs
+    it "rounds sizes to whole EMUs" do
+      # 1.1em is 167013.69... EMUs, 10.00001px is 95250.09525 EMUs
+      expect(extents('width:1.1em;height:10.00001px')).to eq([%w[167014 95250]] * 2)
+    end
+
+    it "converts px at 96 per inch" do
+      expect(extents('width:96px;height:32.6px')).to eq([%w[914400 310515]] * 2)
+    end
+
+    it "accepts cm, mm, in and pt" do
+      expect(extents('width:0.92cm;height:5mm')).to eq([%w[331200 180000]] * 2)
+      expect(extents('width:1in;height:12pt')).to eq([%w[914400 152400]] * 2)
+    end
+
+    # Htmltoword::Document gives it the other one from the image's proportions when it can read the image
+    it "makes an image square when it gives only its width or its height" do
+      expect(extents('width:96px')).to eq([%w[914400 914400]] * 2)
+      expect(extents('height:1in')).to eq([%w[914400 914400]] * 2)
+    end
+
+    it "names the value and the image when a unit is not recognized" do
+      expect { extents('width:100;height:10px') }.to raise_error(RuntimeError, /Unrecognized unit of measure: '' in width '100'.*\n  element: <img src="https:\/\/placehold.it\/250x100.png" style="width:100;height:10px">/m)
+    end
   end
 end

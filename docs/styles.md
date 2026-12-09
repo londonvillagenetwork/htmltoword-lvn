@@ -40,6 +40,16 @@ darkGray | Dark Gray Highlighting Color
 lightGray | Light Gray Highlighting Color
 none | No Text Highlighting
 
+### Font size (included in readme)
+
+    <p style="font-size:10pt">10pt text</p>
+    <p data-size="10">10pt text</p>
+
+Sets the size of the text in the element and everything inside it, as `font-size` in `pt` or `px` (96 per inch) in
+the style, or `data-size` in points, which takes precedence. A nearer element's size overrides an outer one. Sizes are
+rounded to the nearest half-point, Word's unit, and also given to the paragraph mark. Other units (`em`, `%`,
+keywords) are ignored. See the README's Font sizes section.
+
 ### Text Align (not in readme)
 
 It looks like adding the following classes will align text in your word document appropriately.
@@ -85,6 +95,28 @@ And the following classes:
 * Table borders: 'table-bordered' (Not configurable, the default is a black, single line border with a weight of 6)
 * Cell borders: 'ms-border-[location]-[value]-[color - default is 000000]-[size - default is 1]'
 * Cell fill: 'ms-fill-[color]'
+
+Column widths (`data-width` on td/th), exact row heights (`data-height` on tr), tables placed against the page
+(`data-position="page-top"` or `"page-bottom"` on table), merged rows (`rowspan` on td/th) and vertical alignment
+(`vertical-align` in the style, or `valign`, on td/th/tr) are described in the README's Tables section.
+
+#### Merged rows
+
+    <tr><td rowspan="2">Category</td><td>First</td></tr>
+    <tr><td>Second</td></tr>
+
+A `rowspan` merges the cell down the rows it spans. Word needs a cell at that place in every row, so one is added in
+each covered row, after any cells that come before it in the grid (`colspan` and other rowspans count). It has the
+same width, borders (`ms-border-...`), fill (`ms-fill-...`) and vertical alignment as the cell it continues. A
+rowspan running past the end of the table, or of its thead, tbody or tfoot, is ignored.
+
+#### Vertical alignment
+
+    <td style="vertical-align:middle">Centred</td>
+    <tr valign="bottom"><td>Bottom</td><td style="vertical-align:top">Top</td></tr>
+
+`top`, `middle` (Word's center) or `bottom`, from the cell's style, else its `valign`, else the row's style or
+`valign`.
 
 The following are documented here: http://officeopenxml.com/WPtableCellProperties-Borders.php I do not know exactly how much of these options work in the gem, but it should at least point you in the right direction
 

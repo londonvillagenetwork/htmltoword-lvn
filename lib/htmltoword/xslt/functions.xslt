@@ -12,8 +12,9 @@
                 xmlns:str="http://exslt.org/strings"
                 xmlns:func="http://exslt.org/functions"
                 xmlns:fn="http://www.w3.org/2005/xpath-functions"
+                xmlns:exsl="http://exslt.org/common"
                 version="1.0"
-                exclude-result-prefixes="java msxsl ext w o v WX aml w10"
+                exclude-result-prefixes="java msxsl ext w o v WX aml w10 exsl"
                 extension-element-prefixes="func">
 
   <!-- support function to return substring-before or everything -->
@@ -45,6 +46,64 @@
       </xsl:variable>
       <w:color w:val="{$color}"/>
     </xsl:if>
+  </xsl:template>
+
+  <!--
+    Font sizes. FontSizeHelper puts an element's font-size, in half-points, in data-font-size-half-points. Text
+    takes the size of the nearest element with one, its own included, so an inner size overrides an outer one.
+  -->
+  <xsl:template name="font-size">
+    <xsl:variable name="size" select="ancestor-or-self::*[@data-font-size-half-points][1]/@data-font-size-half-points"/>
+    <xsl:if test="$size">
+      <w:sz w:val="{$size}"/>
+      <w:szCs w:val="{$size}"/>
+    </xsl:if>
+  </xsl:template>
+
+  <!-- A w:rPr with only the font size, for runs that have no other properties -->
+  <xsl:template name="font-size-run-properties">
+    <xsl:if test="ancestor-or-self::*[@data-font-size-half-points]">
+      <w:rPr>
+        <xsl:call-template name="font-size"/>
+      </w:rPr>
+    </xsl:if>
+  </xsl:template>
+
+  <!-- The w:rPr of the paragraph mark, for the end of a w:pPr: the empty mark at the end of the paragraph
+       otherwise keeps the style's size, and with it a taller last line -->
+  <xsl:template name="paragraph-mark-properties">
+    <xsl:call-template name="font-size-run-properties"/>
+  </xsl:template>
+
+  <!-- A w:pPr with only the paragraph mark's size, for paragraphs that have no other properties -->
+  <xsl:template name="font-size-paragraph-properties">
+    <xsl:if test="ancestor-or-self::*[@data-font-size-half-points]">
+      <w:pPr>
+        <xsl:call-template name="paragraph-mark-properties"/>
+      </w:pPr>
+    </xsl:if>
+  </xsl:template>
+
+  <!-- The children CT_RPr puts before w:sz -->
+  <xsl:variable name="run-properties-before-size"
+                select="'|rStyle|rFonts|b|bCs|i|iCs|caps|smallCaps|strike|dstrike|outline|shadow|emboss|imprint|noProof|snapToGrid|vanish|webHidden|color|spacing|w|kern|position|'"/>
+
+  <!-- run-properties, a w:rPr, with the font size added in the place CT_RPr requires -->
+  <xsl:template name="sized-run-properties">
+    <xsl:param name="run-properties"/>
+    <xsl:choose>
+      <xsl:when test="ancestor-or-self::*[@data-font-size-half-points]">
+        <xsl:variable name="properties" select="exsl:node-set($run-properties)/w:rPr/*[not(self::w:sz or self::w:szCs)]"/>
+        <w:rPr>
+          <xsl:copy-of select="$properties[contains($run-properties-before-size, concat('|', local-name(), '|'))]"/>
+          <xsl:call-template name="font-size"/>
+          <xsl:copy-of select="$properties[not(contains($run-properties-before-size, concat('|', local-name(), '|')))]"/>
+        </w:rPr>
+      </xsl:when>
+      <xsl:otherwise>
+        <xsl:copy-of select="$run-properties"/>
+      </xsl:otherwise>
+    </xsl:choose>
   </xsl:template>
 
   <!-- template as function used to return the relationship id of the element (currently links or images) -->

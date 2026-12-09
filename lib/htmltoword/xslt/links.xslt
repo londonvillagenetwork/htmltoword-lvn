@@ -21,14 +21,15 @@
   <xsl:template match="a[starts-with(@href, 'http://') or starts-with(@href, 'https://')]" name="link">
     <w:hyperlink>
       <xsl:attribute name="r:id"><xsl:call-template name="relationship-id"/></xsl:attribute>
-      <w:r>
-        <w:rPr>
-          <w:rStyle w:val="Hyperlink"/>
-          <w:color w:val="000080"/>
-          <w:u w:val="single"/>
-        </w:rPr>
-        <w:t xml:space="preserve"><xsl:value-of select="."/></w:t>
-      </w:r>
+      <xsl:call-template name="text-runs">
+        <xsl:with-param name="run-properties">
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink"/>
+            <w:color w:val="000080"/>
+            <w:u w:val="single"/>
+          </w:rPr>
+        </xsl:with-param>
+      </xsl:call-template>
     </w:hyperlink>
   </xsl:template>
 </xsl:stylesheet>
